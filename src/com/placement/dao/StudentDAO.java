@@ -5,7 +5,6 @@ import com.placement.exception.DataAccessException;
 import com.placement.exception.RecordNotFoundException;
 import com.placement.model.Branch;
 import com.placement.model.Student;
-
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -16,17 +15,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class StudentDAO {
-
-    // 1. CREATE: Insert into USER_ACCOUNT, STUDENT, and STUDENT_PHONE
     public void addStudent(Student student) throws DataAccessException {
         String userSql = "INSERT INTO USER_ACCOUNT (Email, PasswordHash, UserType) VALUES (?, ?, 'Student')";
         String studentSql = "INSERT INTO STUDENT (StudentID, FirstName, LastName, CGPA, Backlogs, DateOfBirth, GraduationBatch, BranchID) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         String phoneSql = "INSERT INTO STUDENT_PHONE (StudentID, Phone) VALUES (?, ?)";
 
         try (Connection conn = DBConnection.getConnection()) {
-            conn.setAutoCommit(false); // start transaction
-
-            // Step A: Insert into USER_ACCOUNT and get generated ID
+            conn.setAutoCommit(false);
             int userId = 0;
             try (PreparedStatement ps1 = conn.prepareStatement(userSql, Statement.RETURN_GENERATED_KEYS)) {
                 ps1.setString(1, student.getEmail());
@@ -39,8 +34,6 @@ public class StudentDAO {
                     student.setId(userId);
                 }
             }
-
-            // Step B: Insert into STUDENT
             try (PreparedStatement ps2 = conn.prepareStatement(studentSql)) {
                 ps2.setInt(1, userId);
                 ps2.setString(2, student.getFirstName());
@@ -52,8 +45,6 @@ public class StudentDAO {
                 psStudentSetBranch(ps2, student);
                 ps2.executeUpdate();
             }
-
-            // Step C: Insert phones into STUDENT_PHONE
             try (PreparedStatement ps3 = conn.prepareStatement(phoneSql)) {
                 for (String phone : student.getPhones()) {
                     ps3.setInt(1, userId);
@@ -62,13 +53,11 @@ public class StudentDAO {
                 }
             }
 
-            conn.commit(); // save all 3 inserts together
+            conn.commit(); 
         } catch (SQLException e) {
             throw new DataAccessException("Could not save student to database.", e);
         }
     }
-
-    // 2. READ BY ID: Fetch one student using JOIN
     public Student getStudentById(int studentId) throws DataAccessException, RecordNotFoundException {
         String sql = "SELECT s.StudentID, u.Email, u.PasswordHash, s.FirstName, s.LastName, "
                    + "s.CGPA, s.Backlogs, s.DateOfBirth, s.GraduationBatch, "
@@ -93,8 +82,6 @@ public class StudentDAO {
             throw new DataAccessException("Error reading student ID " + studentId, e);
         }
     }
-
-    // 3. READ ALL: Fetch all students
     public List<Student> getAllStudents() throws DataAccessException {
         String sql = "SELECT s.StudentID, u.Email, u.PasswordHash, s.FirstName, s.LastName, "
                    + "s.CGPA, s.Backlogs, s.DateOfBirth, s.GraduationBatch, "
@@ -117,8 +104,6 @@ public class StudentDAO {
             throw new DataAccessException("Error fetching all students.", e);
         }
     }
-
-    // 4. UPDATE: Update student CGPA and backlogs
     public void updateAcademicProfile(int studentId, double cgpa, int backlogs)
             throws DataAccessException, RecordNotFoundException {
         String sql = "UPDATE STUDENT SET CGPA = ?, Backlogs = ? WHERE StudentID = ?";
@@ -138,8 +123,6 @@ public class StudentDAO {
             throw new DataAccessException("Error updating student profile.", e);
         }
     }
-
-    // 5. DELETE: Delete student account
     public void deleteStudent(int studentId) throws DataAccessException, RecordNotFoundException {
         String sql = "DELETE FROM USER_ACCOUNT WHERE UserID = ? AND UserType = 'Student'";
 
@@ -155,8 +138,6 @@ public class StudentDAO {
             throw new DataAccessException("Error deleting student.", e);
         }
     }
-
-    // Helper: Convert one ResultSet row into a Student object
     private Student buildStudentFromRow(Connection conn, ResultSet rs) throws SQLException {
         int id = rs.getInt("StudentID");
         Branch branch = new Branch(
@@ -180,10 +161,7 @@ public class StudentDAO {
                 branch,
                 phones
         );
-    }
-
-    // Helper: Fetch phone numbers from STUDENT_PHONE
-    private String[] getStudentPhones(Connection conn, int studentId) throws SQLException {
+    }    private String[] getStudentPhones(Connection conn, int studentId) throws SQLException {
         List<String> phoneList = new ArrayList<>();
         String sql = "SELECT Phone FROM STUDENT_PHONE WHERE StudentID = ?";
 
