@@ -2,6 +2,9 @@
 package com.placement.ui;
 
 import com.placement.analytics.FunnelMatrix;
+import com.placement.analytics.SimulationConfig;
+import com.placement.analytics.SimulationReport;
+import com.placement.analytics.WhatIfSimulatorService;
 import com.placement.enums.ApplicationStage;
 import com.placement.enums.DriveStatus;
 import com.placement.enums.ResultStatus;
@@ -16,7 +19,9 @@ import com.placement.util.FileHandler;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.Scanner;
+import java.util.Set;
 
 public class AdminMenu {
 
@@ -41,6 +46,7 @@ public class AdminMenu {
             System.out.println("5. View Placement Funnel");
             System.out.println("6. Export Experiences to CSV");
             System.out.println("7. Backup Experiences");
+            System.out.println("8. Placement What-If Policy Simulator");
             System.out.println("0. Logout");
 
             choice = readInt("Enter your choice: ");
@@ -73,7 +79,9 @@ public class AdminMenu {
                 case 7:
                     backupExperiences();
                     break;
-
+                case 8:
+                    runWhatIfSimulator();
+                    break;
                 case 0:
                     System.out.println("Admin logged out successfully.");
                     break;
@@ -102,8 +110,7 @@ public class AdminMenu {
                 name,
                 industry,
                 website,
-                location
-        );
+                location);
 
         DataStore.companies.put(companyId, company);
 
@@ -173,8 +180,7 @@ public class AdminMenu {
                 packageOffered,
                 deadline,
                 numberOfRounds,
-                DriveStatus.UPCOMING
-        );
+                DriveStatus.UPCOMING);
 
         DataStore.drives.add(drive);
 
@@ -206,8 +212,7 @@ public class AdminMenu {
                 driveId,
                 branchId,
                 minCGPA,
-                maxBacklogs
-        );
+                maxBacklogs);
 
         DataStore.eligibilityList.add(criteria);
 
@@ -338,8 +343,7 @@ public class AdminMenu {
         try {
             FileHandler.exportToCSV(
                     DataStore.experiences,
-                    fileName
-            );
+                    fileName);
 
             System.out.println("Experiences exported successfully.");
 
@@ -358,8 +362,7 @@ public class AdminMenu {
         try {
             FileHandler.backupData(
                     DataStore.experiences,
-                    fileName
-            );
+                    fileName);
 
             System.out.println("Backup created successfully.");
 
@@ -403,4 +406,102 @@ public class AdminMenu {
         System.out.print(message);
         return scanner.nextLine().trim();
     }
+
+    // Run the Placement What-If Policy Simulator.
+    private void runWhatIfSimulator() {
+
+        System.out.println("\n========== PLACEMENT WHAT-IF POLICY SIMULATOR ==========");
+
+        if (DataStore.students.isEmpty()) {
+            System.out.println("No student records available for simulation.");
+            return;
+        }
+
+        if (DataStore.branches.isEmpty()) {
+            System.out.println("No branches available.");
+            return;
+        }
+
+        System.out.println("\n--- Existing Eligibility Rules ---");
+
+        double baselineMinCgpa = readDouble("Enter existing minimum CGPA: ");
+
+        int baselineMaxBacklogs = readInt("Enter existing maximum backlogs: ");
+
+        System.out.println("\n--- Hypothetical Eligibility Rules ---");
+
+        double simMinCgpa = readDouble("Enter hypothetical minimum CGPA: ");
+
+        int simMaxBacklogs = readInt("Enter hypothetical maximum backlogs: ");
+
+        int openPositions = readInt("Enter number of open positions: ");
+
+        System.out.println("\n--- Available Branches ---");
+
+        for (Branch branch : DataStore.branches.values()) {
+            System.out.println(
+                    branch.getBranchId() + ". "
+                            + branch.getBranchName());
+        }
+
+        System.out.println("\nEnter 0 to include ALL branches.");
+        System.out.println("Otherwise, enter branch IDs separated by commas.");
+
+        String branchInput = readText("Enter branch selection: ");
+
+        if (branchInput.isEmpty()) {
+            System.out.println("Please enter 0 or at least one branch ID.");
+            return;
+        }
+        Set<String> allowedBranches = new HashSet<>();
+
+        try {
+
+            if (!branchInput.equals("0")) {
+
+                String[] selectedIds = branchInput.split(",");
+
+                for (String id : selectedIds) {
+
+                    int branchId = Integer.parseInt(id.trim());
+
+                    Branch branch = DataStore.branches.get(branchId);
+
+                    if (branch == null) {
+                        System.out.println("Invalid branch ID: " + branchId);
+                        return;
+                    }
+
+                    allowedBranches.add(branch.getBranchName());
+                }
+            }
+
+            SimulationConfig config = new SimulationConfig(
+                    baselineMinCgpa,
+                    baselineMaxBacklogs,
+                    simMinCgpa,
+                    simMaxBacklogs,
+                    allowedBranches,
+                    openPositions);
+
+            WhatIfSimulatorService simulator = new WhatIfSimulatorService();
+
+            System.out.println("\nRunning simulation...");
+
+            SimulationReport report = simulator.runSimulation(config);
+
+            report.displayReport();
+
+        } catch (NumberFormatException e) {
+
+            System.out.println(
+                    "Invalid branch selection. Please enter valid branch IDs.");
+
+        } catch (IllegalArgumentException e) {
+
+            System.out.println(
+                    "Invalid simulation settings: " + e.getMessage());
+        }
+    }
+
 }

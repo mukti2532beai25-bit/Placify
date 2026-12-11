@@ -3,6 +3,7 @@ package com.placement.model;
 import com.placement.enums.DriveStatus;
 import java.io.Serializable;
 import java.time.LocalDate;
+import com.placement.enums.DriveType;
 
 public class Drive implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -15,12 +16,25 @@ public class Drive implements Serializable {
     private LocalDate applicationDeadline;
     private int numberOfRounds;
     private DriveStatus driveStatus;
+    private DriveType driveType;
 
-    // Parameterized Constructor
+    // Existing constructor — kept for backward compatibility
     public Drive(int driveId, Company company, int adminId,
-                 String role, double packageOffered,
-                 LocalDate applicationDeadline,
-                 int numberOfRounds, DriveStatus driveStatus) {
+            String role, double packageOffered,
+            LocalDate applicationDeadline,
+            int numberOfRounds, DriveStatus driveStatus) {
+
+        this(driveId, company, adminId, role, packageOffered,
+                applicationDeadline, numberOfRounds,
+                driveStatus, DriveType.FULL_TIME);
+    }
+
+    // New constructor — supports drive type
+    public Drive(int driveId, Company company, int adminId,
+            String role, double packageOffered,
+            LocalDate applicationDeadline,
+            int numberOfRounds, DriveStatus driveStatus,
+            DriveType driveType) {
 
         this.driveId = driveId;
         this.company = company;
@@ -30,6 +44,7 @@ public class Drive implements Serializable {
         this.applicationDeadline = applicationDeadline;
         this.numberOfRounds = numberOfRounds;
         this.driveStatus = driveStatus;
+        this.driveType = driveType;
     }
 
     // Getters
@@ -65,6 +80,10 @@ public class Drive implements Serializable {
         return driveStatus;
     }
 
+    public DriveType getDriveType() {
+        return driveType;
+    }
+
     // Setters
     public void setDriveId(int driveId) {
         this.driveId = driveId;
@@ -97,12 +116,16 @@ public class Drive implements Serializable {
     public void setDriveStatus(DriveStatus driveStatus) {
         this.driveStatus = driveStatus;
     }
+
+    public void setDriveType(DriveType driveType) {
+        this.driveType = driveType;
+    }
+
     @Override
-public String toString() {
-    return String.format(
-        "Drive #%d | %s | %s | %.1f LPA | Deadline %s | %d rounds | %s",
-        driveId, company.getName(), role, packageOffered,
-        applicationDeadline, numberOfRounds, driveStatus
-    );
-}
+    public String toString() {
+        return String.format(
+                "Drive #%d | %s | %s | %.1f LPA | Deadline %s | %d rounds | %s",
+                driveId, company.getName(), role, packageOffered,
+                applicationDeadline, numberOfRounds, driveStatus);
+    }
 }
