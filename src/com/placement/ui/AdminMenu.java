@@ -1,4 +1,3 @@
-
 package com.placement.ui;
 
 import com.placement.analytics.FunnelMatrix;
@@ -7,6 +6,7 @@ import com.placement.analytics.SimulationReport;
 import com.placement.analytics.WhatIfSimulatorService;
 import com.placement.enums.ApplicationStage;
 import com.placement.enums.DriveStatus;
+import com.placement.enums.DriveType;
 import com.placement.enums.ResultStatus;
 import com.placement.model.Application;
 import com.placement.model.Branch;
@@ -16,7 +16,6 @@ import com.placement.model.EligibilityCriteria;
 import com.placement.model.PlacementAdmin;
 import com.placement.repository.DataStore;
 import com.placement.util.FileHandler;
-
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -170,6 +169,21 @@ public class AdminMenu {
             return;
         }
 
+        System.out.println("Drive type:");
+        System.out.println("1. Full-time");
+        System.out.println("2. Internship");
+        int typeChoice = readInt("Enter drive type: ");
+
+        DriveType driveType;
+        if (typeChoice == 1) {
+            driveType = DriveType.FULL_TIME;
+        } else if (typeChoice == 2) {
+            driveType = DriveType.INTERNSHIP;
+        } else {
+            System.out.println("Invalid drive type.");
+            return;
+        }
+
         int driveId = DataStore.nextDriveId();
 
         Drive drive = new Drive(
@@ -180,7 +194,13 @@ public class AdminMenu {
                 packageOffered,
                 deadline,
                 numberOfRounds,
+<<<<<<< Updated upstream
                 DriveStatus.UPCOMING);
+=======
+                DriveStatus.UPCOMING,
+                driveType
+        );
+>>>>>>> Stashed changes
 
         DataStore.drives.add(drive);
 
@@ -406,6 +426,7 @@ public class AdminMenu {
         System.out.print(message);
         return scanner.nextLine().trim();
     }
+<<<<<<< Updated upstream
 
     // Run the Placement What-If Policy Simulator.
     private void runWhatIfSimulator() {
@@ -505,3 +526,6 @@ public class AdminMenu {
     }
 
 }
+=======
+}
+>>>>>>> Stashed changes
