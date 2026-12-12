@@ -102,6 +102,18 @@ public class AdminMenu {
         String website = readText("Enter website: ");
         String location = readText("Enter headquarters location: ");
 
+        if (name.isEmpty()) {
+            System.out.println("Company name is required.");
+            return;
+        }
+
+        for (Company existing : DataStore.companies.values()) {
+            if (existing.getName().equalsIgnoreCase(name)) {
+                System.out.println("Company '" + name + "' already exists.");
+                return;
+            }
+        }
+
         int companyId = DataStore.nextCompanyId();
 
         Company company = new Company(
@@ -144,6 +156,12 @@ public class AdminMenu {
         }
 
         String role = readText("Enter job role: ");
+
+        if (role.isEmpty()) {
+            System.out.println("Role is required.");
+            return;
+        }
+
         double packageOffered = readDouble(
                 "Enter package offered (in LPA): ");
 
@@ -164,7 +182,7 @@ public class AdminMenu {
 
         int numberOfRounds = readInt("Enter number of rounds: ");
 
-        if (numberOfRounds <= 0 || packageOffered < 0) {
+        if (numberOfRounds <= 0 || packageOffered <= 0) {
             System.out.println("Invalid package or number of rounds.");
             return;
         }
@@ -194,13 +212,8 @@ public class AdminMenu {
                 packageOffered,
                 deadline,
                 numberOfRounds,
-<<<<<<< Updated upstream
-                DriveStatus.UPCOMING);
-=======
                 DriveStatus.UPCOMING,
-                driveType
-        );
->>>>>>> Stashed changes
+                driveType);
 
         DataStore.drives.add(drive);
 
@@ -262,6 +275,11 @@ public class AdminMenu {
             return;
         }
 
+        if (currentStage == ApplicationStage.INTERVIEW_COMPLETED) {
+            System.out.println("Interview completed. Use 'Declare Application Result' to finish it.");
+            return;
+        }
+
         ApplicationStage[] stages = ApplicationStage.values();
 
         int nextIndex = currentStage.ordinal() + 1;
@@ -286,9 +304,10 @@ public class AdminMenu {
             return;
         }
 
-        if (application.getStage() != ApplicationStage.RESULT_DECLARED) {
+        if (application.getStage() != ApplicationStage.INTERVIEW_COMPLETED) {
             System.out.println(
-                    "Advance the application to RESULT_DECLARED first.");
+                    "A result can only be declared at INTERVIEW_COMPLETED. Current stage: "
+                            + application.getStage());
             return;
         }
 
@@ -298,10 +317,20 @@ public class AdminMenu {
         int choice = readInt("Enter result: ");
 
         if (choice == 1) {
+            String offerType = readText("Enter offer type (e.g. FTE, Internship): ");
+
+            if (offerType.isEmpty()) {
+                System.out.println("An offer type is required for an OFFER.");
+                return;
+            }
+
+            application.setStage(ApplicationStage.RESULT_DECLARED);
             application.setResult(ResultStatus.OFFER);
+            application.setOfferType(offerType);
             System.out.println("Offer declared successfully.");
 
         } else if (choice == 2) {
+            application.setStage(ApplicationStage.RESULT_DECLARED);
             application.setResult(ResultStatus.REJECT);
             System.out.println("Rejection declared successfully.");
 
@@ -426,7 +455,6 @@ public class AdminMenu {
         System.out.print(message);
         return scanner.nextLine().trim();
     }
-<<<<<<< Updated upstream
 
     // Run the Placement What-If Policy Simulator.
     private void runWhatIfSimulator() {
@@ -524,8 +552,4 @@ public class AdminMenu {
                     "Invalid simulation settings: " + e.getMessage());
         }
     }
-
 }
-=======
-}
->>>>>>> Stashed changes
