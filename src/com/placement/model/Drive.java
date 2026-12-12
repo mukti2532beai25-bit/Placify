@@ -1,6 +1,7 @@
 package com.placement.model;
 
 import com.placement.enums.DriveStatus;
+import com.placement.enums.DriveType;
 import java.io.Serializable;
 import java.time.LocalDate;
 
@@ -15,12 +16,23 @@ public class Drive implements Serializable {
     private LocalDate applicationDeadline;
     private int numberOfRounds;
     private DriveStatus driveStatus;
+    private DriveType driveType;
+
+    // Without a drive type: defaults to full-time, so existing code still works
+    public Drive(int driveId, Company company, int adminId,
+                 String role, double packageOffered,
+                 LocalDate applicationDeadline,
+                 int numberOfRounds, DriveStatus driveStatus) {
+        this(driveId, company, adminId, role, packageOffered,
+             applicationDeadline, numberOfRounds, driveStatus, DriveType.FULL_TIME);
+    }
 
     // Parameterized Constructor
     public Drive(int driveId, Company company, int adminId,
                  String role, double packageOffered,
                  LocalDate applicationDeadline,
-                 int numberOfRounds, DriveStatus driveStatus) {
+                 int numberOfRounds, DriveStatus driveStatus,
+                 DriveType driveType) {
 
         this.driveId = driveId;
         this.company = company;
@@ -30,79 +42,37 @@ public class Drive implements Serializable {
         this.applicationDeadline = applicationDeadline;
         this.numberOfRounds = numberOfRounds;
         this.driveStatus = driveStatus;
+        this.driveType = driveType;
     }
 
     // Getters
-    public int getDriveId() {
-        return driveId;
-    }
-
-    public Company getCompany() {
-        return company;
-    }
-
-    public int getAdminId() {
-        return adminId;
-    }
-
-    public String getRole() {
-        return role;
-    }
-
-    public double getPackageOffered() {
-        return packageOffered;
-    }
-
-    public LocalDate getApplicationDeadline() {
-        return applicationDeadline;
-    }
-
-    public int getNumberOfRounds() {
-        return numberOfRounds;
-    }
-
-    public DriveStatus getDriveStatus() {
-        return driveStatus;
-    }
+    public int getDriveId() { return driveId; }
+    public Company getCompany() { return company; }
+    public int getAdminId() { return adminId; }
+    public String getRole() { return role; }
+    public double getPackageOffered() { return packageOffered; }
+    public LocalDate getApplicationDeadline() { return applicationDeadline; }
+    public int getNumberOfRounds() { return numberOfRounds; }
+    public DriveStatus getDriveStatus() { return driveStatus; }
+    public DriveType getDriveType() { return driveType; }
 
     // Setters
-    public void setDriveId(int driveId) {
-        this.driveId = driveId;
-    }
+    public void setDriveId(int driveId) { this.driveId = driveId; }
+    public void setCompany(Company company) { this.company = company; }
+    public void setAdminId(int adminId) { this.adminId = adminId; }
+    public void setRole(String role) { this.role = role; }
+    public void setPackageOffered(double packageOffered) { this.packageOffered = packageOffered; }
+    public void setApplicationDeadline(LocalDate applicationDeadline) { this.applicationDeadline = applicationDeadline; }
+    public void setNumberOfRounds(int numberOfRounds) { this.numberOfRounds = numberOfRounds; }
+    public void setDriveStatus(DriveStatus driveStatus) { this.driveStatus = driveStatus; }
+    public void setDriveType(DriveType driveType) { this.driveType = driveType; }
 
-    public void setCompany(Company company) {
-        this.company = company;
-    }
-
-    public void setAdminId(int adminId) {
-        this.adminId = adminId;
-    }
-
-    public void setRole(String role) {
-        this.role = role;
-    }
-
-    public void setPackageOffered(double packageOffered) {
-        this.packageOffered = packageOffered;
-    }
-
-    public void setApplicationDeadline(LocalDate applicationDeadline) {
-        this.applicationDeadline = applicationDeadline;
-    }
-
-    public void setNumberOfRounds(int numberOfRounds) {
-        this.numberOfRounds = numberOfRounds;
-    }
-
-    public void setDriveStatus(DriveStatus driveStatus) {
-        this.driveStatus = driveStatus;
-    }
     @Override
-public String toString() {
-    return String.format(
-        "Drive #%d | %s | %s | %.1f LPA | Deadline %s | %d rounds | %s",
-        driveId, company.getName(), role, packageOffered,
-        applicationDeadline, numberOfRounds, driveStatus
-    );
-}
+    public String toString() {
+        return String.format(
+            "Drive #%d | %s | %s | %.1f LPA | Deadline %s | %d rounds | %s | %s",
+            driveId, company.getName(), role, packageOffered,
+            applicationDeadline, numberOfRounds, driveType, driveStatus
+        );
+    }
 }
