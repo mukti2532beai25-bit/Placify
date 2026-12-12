@@ -1,6 +1,6 @@
 package com.placement.service;
-
 import com.placement.enums.DriveStatus;
+import com.placement.enums.DriveType;
 import com.placement.exception.InvalidInputException;
 import com.placement.exception.NotEligibleException;
 import com.placement.exception.RecordNotFoundException;
@@ -72,8 +72,8 @@ public class DriveService {
         if (deadline == null || deadline.isBefore(LocalDate.now())) {
             throw new InvalidInputException("Deadline must be today or a future date.");
         }
-        Drive drive = new Drive(nextDriveId++, company, adminId, role.trim(), packageOffered,
-                deadline, numberOfRounds, DriveStatus.UPCOMING);
+              Drive drive = new Drive(nextDriveId++, company, adminId, role.trim(), packageOffered,
+                deadline, numberOfRounds, DriveStatus.UPCOMING, DriveType.FULL_TIME);
         drives.put(drive.getDriveId(), drive);
         upcomingDrives.add(drive);
         return drive;
