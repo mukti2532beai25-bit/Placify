@@ -6,7 +6,6 @@ import java.io.Serializable;
 import java.time.LocalDate;
 
 public class Drive implements Serializable {
-
     private static final long serialVersionUID = 1L;
 
     private int driveId;
@@ -19,22 +18,22 @@ public class Drive implements Serializable {
     private DriveStatus driveStatus;
     private DriveType driveType;
 
-    // Existing constructor - kept for backward compatibility
+    // Without a drive type: defaults to full-time, so existing code still works
     public Drive(int driveId, Company company, int adminId,
                  String role, double packageOffered,
                  LocalDate applicationDeadline,
                  int numberOfRounds, DriveStatus driveStatus) {
         this(driveId, company, adminId, role, packageOffered,
-             applicationDeadline, numberOfRounds,
-             driveStatus, DriveType.FULL_TIME);
+             applicationDeadline, numberOfRounds, driveStatus, DriveType.FULL_TIME);
     }
 
-    // New constructor - supports drive type
+    // Parameterized Constructor
     public Drive(int driveId, Company company, int adminId,
                  String role, double packageOffered,
                  LocalDate applicationDeadline,
                  int numberOfRounds, DriveStatus driveStatus,
                  DriveType driveType) {
+
         this.driveId = driveId;
         this.company = company;
         this.adminId = adminId;
@@ -46,6 +45,7 @@ public class Drive implements Serializable {
         this.driveType = driveType;
     }
 
+    // Getters
     public int getDriveId() { return driveId; }
     public Company getCompany() { return company; }
     public int getAdminId() { return adminId; }
@@ -56,6 +56,7 @@ public class Drive implements Serializable {
     public DriveStatus getDriveStatus() { return driveStatus; }
     public DriveType getDriveType() { return driveType; }
 
+    // Setters
     public void setDriveId(int driveId) { this.driveId = driveId; }
     public void setCompany(Company company) { this.company = company; }
     public void setAdminId(int adminId) { this.adminId = adminId; }
@@ -65,4 +66,13 @@ public class Drive implements Serializable {
     public void setNumberOfRounds(int numberOfRounds) { this.numberOfRounds = numberOfRounds; }
     public void setDriveStatus(DriveStatus driveStatus) { this.driveStatus = driveStatus; }
     public void setDriveType(DriveType driveType) { this.driveType = driveType; }
+
+    @Override
+    public String toString() {
+        return String.format(
+            "Drive #%d | %s | %s | %.1f LPA | Deadline %s | %d rounds | %s | %s",
+            driveId, company.getName(), role, packageOffered,
+            applicationDeadline, numberOfRounds, driveType, driveStatus
+        );
+    }
 }

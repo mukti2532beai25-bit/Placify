@@ -14,10 +14,18 @@ import com.placement.model.Company;
 import com.placement.model.Drive;
 import com.placement.model.EligibilityCriteria;
 import com.placement.model.PlacementAdmin;
+import com.placement.model.MatchResult;
+import com.placement.model.Student;
 import com.placement.repository.DataStore;
+import com.placement.service.CompanyMatchingEngine;
 import com.placement.util.FileHandler;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Scanner;
 import java.util.Set;
@@ -46,6 +54,7 @@ public class AdminMenu {
             System.out.println("6. Export Experiences to CSV");
             System.out.println("7. Backup Experiences");
             System.out.println("8. Placement What-If Policy Simulator");
+            System.out.println("9. View Intelligent Company Matches & Rankings");
             System.out.println("0. Logout");
 
             choice = readInt("Enter your choice: ");
@@ -80,6 +89,9 @@ public class AdminMenu {
                     break;
                 case 8:
                     runWhatIfSimulator();
+                    break;
+                case 9:
+                    viewCompanyMatches();
                     break;
                 case 0:
                     System.out.println("Admin logged out successfully.");
@@ -215,8 +227,6 @@ public class AdminMenu {
                 DriveStatus.UPCOMING,
                 driveType);
 
-        DataStore.drives.add(drive);
-
         System.out.println("\nAvailable Branches:");
 
         for (Branch branch : DataStore.branches.values()) {
@@ -224,30 +234,50 @@ public class AdminMenu {
                     branch.getBranchId() + ". " + branch.getBranchName());
         }
 
-        int branchId = readInt("Enter eligible branch ID: ");
+        String branchInput = readText(
+                "Enter eligible branch IDs separated by commas (0 for all): ");
 
-        if (!DataStore.branches.containsKey(branchId)) {
-            DataStore.drives.remove(drive);
-            System.out.println("Invalid branch. Drive creation cancelled.");
+        Set<Integer> branchIds = new LinkedHashSet<>();
+
+        try {
+            if (branchInput.equals("0")) {
+                for (Branch branch : DataStore.branches.values()) {
+                    branchIds.add(branch.getBranchId());
+                }
+            } else {
+                for (String part : branchInput.split(",")) {
+                    branchIds.add(Integer.parseInt(part.trim()));
+                }
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("Invalid branch selection. Drive creation cancelled.");
             return;
+        }
+
+        for (int branchId : branchIds) {
+            if (!DataStore.branches.containsKey(branchId)) {
+                System.out.println("Invalid branch ID " + branchId + ". Drive creation cancelled.");
+                return;
+            }
         }
 
         double minCGPA = readDouble("Enter minimum CGPA: ");
         int maxBacklogs = readInt("Enter maximum allowed backlogs: ");
 
-        if (minCGPA < 0 || minCGPA > 10 || maxBacklogs < 0) {
-            DataStore.drives.remove(drive);
+        if (branchIds.isEmpty() || minCGPA < 0 || minCGPA > 10 || maxBacklogs < 0) {
             System.out.println("Invalid eligibility criteria.");
             return;
         }
 
-        EligibilityCriteria criteria = new EligibilityCriteria(
-                driveId,
-                branchId,
-                minCGPA,
-                maxBacklogs);
+        DataStore.drives.add(drive);
 
-        DataStore.eligibilityList.add(criteria);
+        for (int branchId : branchIds) {
+            DataStore.eligibilityList.add(new EligibilityCriteria(
+                    driveId,
+                    branchId,
+                    minCGPA,
+                    maxBacklogs));
+        }
 
         System.out.println("\nPlacement drive created successfully.");
         System.out.println("Drive ID: " + driveId);
@@ -419,6 +449,77 @@ public class AdminMenu {
             System.out.println("Could not create backup: "
                     + e.getMessage());
         }
+    }
+
+    // Rank eligible students for every active drive.
+    private void viewCompanyMatches() {
+
+        System.out.println("\n========== COMPANY MATCHES & RANKINGS ==========");
+
+        // null: interview clash check is not connected to the scheduler yet
+        CompanyMatchingEngine engine = new CompanyMatchingEngine(
+                DataStore.eligibilityList, DataStore.applications, null);
+
+        List<Drive> drives = engine.activeDrives(DataStore.drives);
+        List<Student> students = allStudents();
+
+        if (drives.isEmpty() || students.isEmpty()) {
+            System.out.println("Need at least one active drive and one student.");
+            return;
+        }
+
+        if (!engine.isClashCheckAvailable()) {
+            System.out.println("Note: interview clashes are NOT being checked yet.");
+        }
+
+        for (Drive drive : drives) {
+            System.out.println("\n" + drive.getCompany().getName() + " - " + drive.getRole()
+                    + " (Drive #" + drive.getDriveId() + ")");
+
+            List<MatchResult> results = engine.rankStudentsForDrive(drive, students, drives);
+
+            if (results.isEmpty()) {
+                System.out.println("  No eligible students.");
+            }
+
+            for (MatchResult r : results) {
+                System.out.printf("  %d. %s (ID %d)  score %.2f%s%s%n     %s%n",
+                        r.getRank(), r.getStudent().getFullName(), r.getStudent().getId(),
+                        r.getCompatibilityScore(),
+                        r.isScheduleConflictFlag() ? "  [INTERVIEW CLASH]" : "",
+                        r.isOneJobBlockedFlag() ? "  [BLOCKED BY ONE-JOB POLICY]" : "",
+                        r.getScoreBreakdown());
+            }
+        }
+
+        System.out.println("\n--- Students eligible for more than one drive ---");
+
+        Map<Student, List<Drive>> multi = engine.findMultiDriveEligibleStudents(students, drives);
+
+        if (multi.isEmpty()) {
+            System.out.println("None.");
+        }
+
+        multi.forEach((student, list) -> {
+            StringBuilder names = new StringBuilder();
+            for (Drive d : list) {
+                names.append(names.length() == 0 ? "" : ", ").append(d.getCompany().getName());
+            }
+            System.out.println(student.getFullName() + ": " + names);
+        });
+    }
+
+    // Works whether DataStore.students is a List or a Map.
+    private List<Student> allStudents() {
+        Object source = DataStore.students;
+        Collection<?> values = source instanceof Map
+                ? ((Map<?, ?>) source).values()
+                : (Collection<?>) source;
+        List<Student> students = new ArrayList<>();
+        for (Object o : values) {
+            students.add((Student) o);
+        }
+        return students;
     }
 
     // Read an integer without leaving a newline in the Scanner.
