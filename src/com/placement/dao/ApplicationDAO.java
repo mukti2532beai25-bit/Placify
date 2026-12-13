@@ -1,3 +1,4 @@
+
 package com.placement.dao;
 
 import com.placement.db.DBConnection;
@@ -12,214 +13,410 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Member 2 - DAO for the APPLICATION table (database/schema.sql).
- *
- * The table's CHECK constraints are respected by design:
- *   - Result is 'Pending' until the stage is 'Result Declared' (so declareResult() sets both together)
- *   - OfferType is required for an 'Offer'; OfferAccepted/OfferType stay NULL otherwise
- *   - UNIQUE (StudentID, DriveID) blocks duplicate applications at database level
- *
- * Java enums are UPPER_CASE; the database stores 'Interview Scheduled', 'Offer' etc.,
- * so toDbWords / fromDbWords convert both ways. DB OfferType is 'Regular' or 'PPO'.
- *
- * Builds Application with its 4-argument constructor (id, studentId, driveId, appliedDate)
- * and then sets stage, result, offerAccepted and offerType - no other DAO is needed.
- */
 public class ApplicationDAO {
 
     private static final String SELECT =
-        "SELECT ApplicationID, StudentID, DriveID, AppliedDate, CurrentStage, Result, OfferAccepted, OfferType "
-      + "FROM APPLICATION ";
+            "SELECT ApplicationID, StudentID, DriveID, AppliedDate, "
+            + "CurrentStage, Result, OfferAccepted, OfferType "
+            + "FROM APPLICATION ";
 
-    // ------------------------------------------------------------------ write
+    // ------------------------------------------------------------
+    // INSERT APPLICATION
+    // ------------------------------------------------------------
 
-    /** Saves a new application (stage Applied, result Pending) and returns its generated id. */
-    public int insert(int studentId, int driveId, LocalDate appliedDate) throws DataAccessException {
+    public int insert(
+            int studentId,
+            int driveId,
+            LocalDate appliedDate)
+            throws DataAccessException {
+
         if (exists(studentId, driveId)) {
-            throw new DataAccessException("Student " + studentId + " has already applied to drive " + driveId + ".");
+            throw new DataAccessException(
+                    "Student " + studentId
+                    + " has already applied to drive " + driveId + ".");
         }
-        String sql = "INSERT INTO APPLICATION (StudentID, DriveID, AppliedDate) VALUES (?, ?, ?)";
+
+        String sql =
+                "INSERT INTO APPLICATION "
+                + "(StudentID, DriveID, AppliedDate) "
+                + "VALUES (?, ?, ?)";
+
         try (Connection c = DBConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+             PreparedStatement ps = c.prepareStatement(
+                     sql, Statement.RETURN_GENERATED_KEYS)) {
+
             ps.setInt(1, studentId);
             ps.setInt(2, driveId);
-            ps.setTimestamp(3, Timestamp.valueOf(appliedDate.atTime(LocalTime.now())));
+
+            ps.setTimestamp(
+                    3,
+                    Timestamp.valueOf(
+                            appliedDate.atTime(LocalTime.now())));
+
             ps.executeUpdate();
+
             try (ResultSet keys = ps.getGeneratedKeys()) {
-                if (keys.next()) return keys.getInt(1);
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
             }
-            throw new DataAccessException("Application saved but no id was returned.");
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not save application for student " + studentId
-                    + " and drive " + driveId, e);
+
+            throw new DataAccessException(
+                    "Application saved but no ID was returned.");
+
+        } catch (SQLException | DataAccessException e) {
+            throw new DataAccessException(
+                    "Could not save application.", e);
         }
     }
 
-    /** Moves an application to a pending stage. Use declareResult() for RESULT_DECLARED. */
-    public void updateStage(int applicationId, ApplicationStage stage) throws DataAccessException {
-        if (stage == ApplicationStage.RESULT_DECLARED) {
-            throw new DataAccessException("Use declareResult() to move an application to Result Declared.");
+    // ------------------------------------------------------------
+    // UPDATE APPLICATION STAGE
+    // ------------------------------------------------------------
+
+    public void updateStage(
+            int applicationId,
+            ApplicationStage stage)
+            throws DataAccessException {
+
+        if (stage == null
+                || stage == ApplicationStage.RESULT_DECLARED) {
+            throw new DataAccessException(
+                    "Use declareResult() to declare the final result.");
         }
-        String sql = "UPDATE APPLICATION SET CurrentStage = ? WHERE ApplicationID = ?";
-        try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+
+        String sql =
+                "UPDATE APPLICATION SET CurrentStage = ? "
+                + "WHERE ApplicationID = ? AND Result = 'Pending'";
+
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
             ps.setString(1, toDbWords(stage.name()));
             ps.setInt(2, applicationId);
+
             if (ps.executeUpdate() == 0) {
-                throw new DataAccessException("No application with ID " + applicationId);
+                throw new DataAccessException(
+                        "Application not found or its result "
+                        + "has already been declared. ID: "
+                        + applicationId);
             }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not update stage of application " + applicationId, e);
+
+        } catch (SQLException | DataAccessException e) {
+            throw new DataAccessException(
+                    "Could not update application stage.", e);
         }
     }
 
-    /** Sets stage = Result Declared and the result together (needed by the CHECK constraint). */
-    public void declareResult(int applicationId, ResultStatus result, String offerType) throws DataAccessException {
-        if (result == ResultStatus.PENDING) {
-            throw new DataAccessException("A declared result must be OFFER or REJECT.");
+    // ------------------------------------------------------------
+    // DECLARE FINAL RESULT
+    // ------------------------------------------------------------
+
+    public void declareResult(
+            int applicationId,
+            ResultStatus result,
+            String offerType)
+            throws DataAccessException {
+
+        if (result == null || result == ResultStatus.PENDING) {
+            throw new DataAccessException(
+                    "A declared result must be OFFER or REJECT.");
         }
-        String sql = "UPDATE APPLICATION SET CurrentStage = 'Result Declared', Result = ?, "
-                   + "OfferType = ?, OfferAccepted = NULL WHERE ApplicationID = ?";
-        try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, toDbWords(result.name()));
-            if (result == ResultStatus.OFFER) {
-                ps.setString(2, toDbOfferType(offerType));
-            } else {
-                ps.setNull(2, Types.VARCHAR);
+
+        String databaseResult;
+        String databaseOfferType;
+
+        if (result == ResultStatus.OFFER) {
+
+            if (offerType == null
+                    || (!offerType.equalsIgnoreCase("Regular")
+                    && !offerType.equalsIgnoreCase("PPO"))) {
+
+                throw new DataAccessException(
+                        "Offer type must be Regular or PPO.");
             }
+
+            databaseResult = "Offer";
+            databaseOfferType =
+                    offerType.equalsIgnoreCase("Regular")
+                    ? "Regular" : "PPO";
+
+        } else if (result == ResultStatus.REJECT) {
+
+            databaseResult = "Reject";
+            databaseOfferType = null;
+
+        } else {
+            throw new DataAccessException(
+                    "Unsupported application result.");
+        }
+
+        String sql =
+                "UPDATE APPLICATION SET "
+                + "CurrentStage = 'Result Declared', "
+                + "Result = ?, "
+                + "OfferAccepted = NULL, "
+                + "OfferType = ? "
+                + "WHERE ApplicationID = ? AND Result = 'Pending'";
+
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
+            ps.setString(1, databaseResult);
+            ps.setString(2, databaseOfferType);
             ps.setInt(3, applicationId);
+
             if (ps.executeUpdate() == 0) {
-                throw new DataAccessException("No application with ID " + applicationId);
+                throw new DataAccessException(
+                        "Application not found or result "
+                        + "has already been declared. ID: "
+                        + applicationId);
             }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not declare result of application " + applicationId, e);
+
+        } catch (SQLException | DataAccessException e) {
+            throw new DataAccessException(
+                    "Could not declare application result.", e);
         }
     }
 
-    /** Records the student's accept/decline decision. Only valid when the result is Offer. */
-    public void setOfferAccepted(int applicationId, boolean accepted) throws DataAccessException {
-        String sql = "UPDATE APPLICATION SET OfferAccepted = ? WHERE ApplicationID = ? AND Result = 'Offer'";
-        try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+    // ------------------------------------------------------------
+    // OFFER ACCEPTANCE
+    // ------------------------------------------------------------
+
+    public void setOfferAccepted(
+            int applicationId,
+            boolean accepted)
+            throws DataAccessException {
+
+        String sql =
+                "UPDATE APPLICATION SET OfferAccepted = ? "
+                + "WHERE ApplicationID = ? AND Result = 'Offer'";
+
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
             ps.setBoolean(1, accepted);
             ps.setInt(2, applicationId);
+
             if (ps.executeUpdate() == 0) {
-                throw new DataAccessException("Application " + applicationId + " has no offer to accept or decline.");
+                throw new DataAccessException(
+                        "Application not found or no offer "
+                        + "has been declared. ID: "
+                        + applicationId);
             }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not record offer decision for application " + applicationId, e);
+
+        } catch (SQLException | DataAccessException e) {
+            throw new DataAccessException(
+                    "Could not update offer acceptance.", e);
         }
     }
 
-    // ------------------------------------------------------------------- read
+    // ------------------------------------------------------------
+    // CHECK EXISTING APPLICATION
+    // ------------------------------------------------------------
 
-    public boolean exists(int studentId, int driveId) throws DataAccessException {
-        String sql = "SELECT 1 FROM APPLICATION WHERE StudentID = ? AND DriveID = ?";
-        try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+    public boolean exists(
+            int studentId,
+            int driveId)
+            throws DataAccessException {
+
+        String sql =
+                "SELECT 1 FROM APPLICATION "
+                + "WHERE StudentID = ? AND DriveID = ?";
+
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
             ps.setInt(1, studentId);
             ps.setInt(2, driveId);
+
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not check existing applications.", e);
+
+        } catch (SQLException | DataAccessException e) {
+            throw new DataAccessException(
+                    "Could not check existing applications.", e);
         }
     }
 
-    public Optional<Application> findById(int id) throws DataAccessException {
-        List<Application> list = query(SELECT + "WHERE ApplicationID = ?", id);
-        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    // ------------------------------------------------------------
+    // FIND APPLICATIONS
+    // ------------------------------------------------------------
+
+    public Optional<Application> findById(int id)
+            throws DataAccessException {
+
+        List<Application> list =
+                query(SELECT + "WHERE ApplicationID = ?", id);
+
+        return list.isEmpty()
+                ? Optional.empty()
+                : Optional.of(list.get(0));
     }
 
-    public List<Application> findByStudent(int studentId) throws DataAccessException {
-        return query(SELECT + "WHERE StudentID = ? ORDER BY ApplicationID", studentId);
+    public List<Application> findByStudent(int studentId)
+            throws DataAccessException {
+
+        return query(
+                SELECT + "WHERE StudentID = ? ORDER BY ApplicationID",
+                studentId);
     }
 
-    public List<Application> findByDrive(int driveId) throws DataAccessException {
-        return query(SELECT + "WHERE DriveID = ? ORDER BY ApplicationID", driveId);
+    public List<Application> findByDrive(int driveId)
+            throws DataAccessException {
+
+        return query(
+                SELECT + "WHERE DriveID = ? ORDER BY ApplicationID",
+                driveId);
     }
 
-    public List<Application> findAll() throws DataAccessException {
+    public List<Application> findAll()
+            throws DataAccessException {
+
         return query(SELECT + "ORDER BY ApplicationID", null);
     }
 
-    // ---------------------------------------------------------------- helpers
+    // ------------------------------------------------------------
+    // RESULT SET MAPPING
+    // ------------------------------------------------------------
 
-    /** Plain copy of one row, read before the connection closes. */
-    private static final class Row {
-        int id, studentId, driveId;
-        LocalDate appliedDate;
-        ApplicationStage stage;
-        ResultStatus result;
-        boolean offerAccepted;
-        String offerType;
-    }
+    private List<Application> query(
+            String sql,
+            Integer param)
+            throws DataAccessException {
 
-    private List<Application> query(String sql, Integer param) throws DataAccessException {
-        List<Row> rows = new ArrayList<>();
-        try (Connection c = DBConnection.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            if (param != null) ps.setInt(1, param);
+        List<Application> applications = new ArrayList<>();
+
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
+            if (param != null) {
+                ps.setInt(1, param);
+            }
+
             try (ResultSet rs = ps.executeQuery()) {
+
                 while (rs.next()) {
-                    Row r = new Row();
-                    r.id = rs.getInt("ApplicationID");
-                    r.studentId = rs.getInt("StudentID");
-                    r.driveId = rs.getInt("DriveID");
-                    r.appliedDate = rs.getTimestamp("AppliedDate").toLocalDateTime().toLocalDate();
-                    r.stage = fromDbStage(rs.getString("CurrentStage"));
-                    r.result = fromDbResult(rs.getString("Result"));
-                    r.offerAccepted = rs.getBoolean("OfferAccepted");   // NULL reads as false
-                    r.offerType = rs.getString("OfferType");
-                    rows.add(r);
+
+                    Timestamp timestamp =
+                            rs.getTimestamp("AppliedDate");
+
+                    LocalDate appliedDate =
+                            timestamp.toLocalDateTime().toLocalDate();
+
+                    Application app = new Application(
+                            rs.getInt("ApplicationID"),
+                            rs.getInt("StudentID"),
+                            rs.getInt("DriveID"),
+                            appliedDate);
+
+                    app.setStage(
+                            fromDbStage(
+                                    rs.getString("CurrentStage")));
+
+                    app.setResult(
+                            fromDbResult(
+                                    rs.getString("Result")));
+
+                    app.setOfferAccepted(
+                            rs.getBoolean("OfferAccepted"));
+
+                    if (rs.wasNull()) {
+                        app.setOfferAccepted(false);
+                    }
+
+                    app.setOfferType(
+                            rs.getString("OfferType"));
+
+                    applications.add(app);
                 }
             }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not load applications.", e);
+
+        } catch (SQLException | DataAccessException e) {
+            throw new DataAccessException(
+                    "Could not load applications.", e);
         }
 
-        List<Application> out = new ArrayList<>();
-        for (Row r : rows) {
-            Application app = new Application(r.id, r.studentId, r.driveId, r.appliedDate);
-            app.setStage(r.stage);
-            app.setResult(r.result);
-            app.setOfferAccepted(r.offerAccepted);
-            app.setOfferType(r.offerType);
-            out.add(app);
-        }
-        return out;
+        return applications;
     }
 
-    // Java enum <-> database text ('INTERVIEW_SCHEDULED' <-> 'Interview Scheduled', 'OFFER' <-> 'Offer')
+    // ------------------------------------------------------------
+    // ENUM CONVERSION
+    // ------------------------------------------------------------
 
     private static String toDbWords(String enumName) {
+
         StringBuilder sb = new StringBuilder();
+
         for (String word : enumName.toLowerCase().split("_")) {
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+
+            sb.append(Character.toUpperCase(word.charAt(0)))
+                    .append(word.substring(1));
         }
+
         return sb.toString();
     }
 
-    private static String fromDbWords(String db) {
-        return db.trim().toUpperCase().replace(' ', '_');
-    }
+    // ------------------------------------------------------------
+    // DATABASE STAGE TO JAVA ENUM
+    // ------------------------------------------------------------
 
     private static ApplicationStage fromDbStage(String db) {
-        return ApplicationStage.valueOf(fromDbWords(db));
+
+        switch (db.trim().toLowerCase()) {
+
+            case "applied":
+                return ApplicationStage.APPLIED;
+
+            case "shortlisted":
+                return ApplicationStage.SHORTLISTED;
+
+            case "result declared":
+                return ApplicationStage.RESULT_DECLARED;
+
+            case "interview scheduled":
+                return ApplicationStage.INTERVIEW_SCHEDULED;
+
+            case "interview completed":
+                return ApplicationStage.INTERVIEW_COMPLETED;
+
+            default:
+                throw new IllegalArgumentException(
+                        "Unknown database application stage: " + db);
+        }
     }
+
+    // ------------------------------------------------------------
+    // DATABASE RESULT TO JAVA ENUM
+    // ------------------------------------------------------------
 
     private static ResultStatus fromDbResult(String db) {
-        return ResultStatus.valueOf(fromDbWords(db));
-    }
 
-    /** The database only allows 'Regular' or 'PPO'; any other text (FTE, Internship...) is stored as 'Regular'. */
-    private static String toDbOfferType(String javaOfferType) {
-        return (javaOfferType != null && javaOfferType.trim().equalsIgnoreCase("PPO")) ? "PPO" : "Regular";
+        switch (db.trim().toLowerCase()) {
+
+            case "pending":
+                return ResultStatus.PENDING;
+
+            case "offer":
+                return ResultStatus.OFFER;
+
+            case "reject":
+                return ResultStatus.REJECT;
+
+            default:
+                throw new IllegalArgumentException(
+                        "Unknown database application result: " + db);
+        }
     }
 }

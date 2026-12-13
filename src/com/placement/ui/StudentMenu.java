@@ -1,3 +1,4 @@
+
 package com.placement.ui;
 
 import com.placement.exception.InvalidInputException;
@@ -5,17 +6,19 @@ import com.placement.exception.RecordNotFoundException;
 import com.placement.model.Application;
 import com.placement.model.Drive;
 import com.placement.model.Student;
-import com.placement.repository.DataStore;
 import com.placement.service.ApplicationService;
 import com.placement.service.DriveService;
 import com.placement.service.StudentService;
+
 import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Scanner;
 
 public class StudentMenu {
+
     private final Student loggedInStudent;
     public Scanner scanner;
+
     private final StudentService studentService;
     private final DriveService driveService;
     private final ApplicationService applicationService;
@@ -27,8 +30,10 @@ public class StudentMenu {
     public StudentMenu(Student student, Scanner scanner) {
         this.loggedInStudent = student;
         this.scanner = scanner;
+
         this.studentService = new StudentService();
         this.driveService = new DriveService();
+
         this.applicationService = new ApplicationService(
                 driveService,
                 id -> {
@@ -37,15 +42,18 @@ public class StudentMenu {
                     } catch (RecordNotFoundException e) {
                         return null;
                     }
-                });
+                }
+        );
     }
 
     public void show() {
         int choice = -1;
+
         do {
             System.out.println("\n==========================================");
             System.out.println(" STUDENT DASHBOARD - " + loggedInStudent.getFullName());
             System.out.println("==========================================");
+
             System.out.println("1. View My Profile");
             System.out.println("2. Update CGPA / Backlogs");
             System.out.println("3. Add Additional Phone Number");
@@ -54,22 +62,30 @@ public class StudentMenu {
             System.out.println("6. Track My Applications");
             System.out.println("7. Open Interview Prep Archive");
             System.out.println("0. Logout");
+
             System.out.print("Enter choice: ");
 
             try {
                 choice = scanner.nextInt();
-                scanner.nextLine(); // consume trailing newline
+                scanner.nextLine();
+
             } catch (InputMismatchException e) {
-                System.out.println("Invalid input. Please enter a number between 0 and 7.");
-                scanner.nextLine(); // clear bad token from buffer
+                System.out.println(
+                        "Invalid input. Please enter a number between 0 and 7."
+                );
+                scanner.nextLine();
                 continue;
             }
 
             switch (choice) {
+
                 case 1:
                     System.out.println("\n" + loggedInStudent);
-                    System.out.println("Age: " + loggedInStudent.getDerivedAge()
-                            + " | Batch: " + loggedInStudent.getGraduationBatch());
+                    System.out.println(
+                            "Age: " + loggedInStudent.getDerivedAge()
+                                    + " | Batch: "
+                                    + loggedInStudent.getGraduationBatch()
+                    );
                     break;
 
                 case 2:
@@ -101,8 +117,11 @@ public class StudentMenu {
                     break;
 
                 default:
-                    System.out.println("Invalid option. Please choose between 0 and 7.");
+                    System.out.println(
+                            "Invalid option. Please choose between 0 and 7."
+                    );
             }
+
         } while (choice != 0);
     }
 
@@ -110,15 +129,26 @@ public class StudentMenu {
         try {
             System.out.print("Enter new CGPA (0 - 10): ");
             double cgpa = scanner.nextDouble();
+
             System.out.print("Enter active backlogs: ");
             int backlogs = scanner.nextInt();
+
             scanner.nextLine();
 
-            studentService.updateAcademicProfile(loggedInStudent.getId(), cgpa, backlogs);
+            studentService.updateAcademicProfile(
+                    loggedInStudent.getId(),
+                    cgpa,
+                    backlogs
+            );
+
             System.out.println("Profile updated successfully!");
+
         } catch (InputMismatchException e) {
-            System.out.println("Error: Please enter valid numeric values for CGPA and backlogs.");
+            System.out.println(
+                    "Error: Please enter valid numeric values for CGPA and backlogs."
+            );
             scanner.nextLine();
+
         } catch (InvalidInputException | RecordNotFoundException e) {
             System.out.println("Error: " + e.getMessage());
         }
@@ -127,23 +157,33 @@ public class StudentMenu {
     private void handleAddPhone() {
         System.out.print("Enter 10-digit phone number: ");
         String phone = scanner.nextLine().trim();
+
         try {
-            studentService.addStudentPhone(loggedInStudent.getId(), phone);
+            studentService.addStudentPhone(
+                    loggedInStudent.getId(),
+                    phone
+            );
+
             System.out.println("Phone number added!");
+
         } catch (InvalidInputException | RecordNotFoundException e) {
             System.out.println("Error: " + e.getMessage());
         }
     }
 
     private void handleViewEligibleDrives() {
-        List<Drive> eligible = driveService.getEligibleDrives(loggedInStudent);
+        List<Drive> eligible =
+                driveService.getEligibleDrives(loggedInStudent);
+
         if (eligible.isEmpty()) {
             System.out.println("No eligible drives available right now.");
             return;
         }
+
         System.out.println("\n--- Eligible Drives ---");
-        for (Drive d : eligible) {
-            System.out.println(d);
+
+        for (Drive drive : eligible) {
+            System.out.println(drive);
         }
     }
 
@@ -151,29 +191,56 @@ public class StudentMenu {
         try {
             System.out.print("Enter Drive ID to apply: ");
             int driveId = scanner.nextInt();
-            scanner.nextLine(); // consume trailing newline
 
-            Application app = applicationService.apply(loggedInStudent.getId(), driveId);
-            System.out.println("Application submitted! Application ID: " + app.getApplicationId());
+            scanner.nextLine();
+
+            Application app = applicationService.apply(
+                    loggedInStudent.getId(),
+                    driveId
+            );
+
+            System.out.println(
+                    "Application submitted! Application ID: "
+                            + app.getApplicationId()
+            );
+
         } catch (InputMismatchException e) {
-            System.out.println("Error: Drive ID must be a valid integer.");
-            scanner.nextLine(); // clear invalid input
+            System.out.println(
+                    "Error: Drive ID must be a valid integer."
+            );
+            scanner.nextLine();
+
         } catch (Exception e) {
-            System.out.println("Application failed: " + e.getMessage());
+            System.out.println(
+                    "Application failed: " + e.getMessage()
+            );
         }
     }
 
     private void handleTrackApplications() {
-        boolean found = false;
         System.out.println("\n--- My Applications ---");
-        for (Application app : DataStore.applications) {
-            if (app.getStudentId() == loggedInStudent.getId()) {
-                System.out.println(app);
-                found = true;
+
+        try {
+            List<Application> applications =
+                    applicationService.getApplicationsForStudent(
+                            loggedInStudent.getId()
+                    );
+
+            if (applications.isEmpty()) {
+                System.out.println(
+                        "You have not applied to any drives yet."
+                );
+                return;
             }
-        }
-        if (!found) {
-            System.out.println("You have not applied to any drives yet.");
+
+            for (Application app : applications) {
+                System.out.println(app);
+            }
+
+        } catch (IllegalStateException e) {
+            System.out.println(
+                    "Error retrieving applications: " + e.getMessage()
+            );
         }
     }
 }

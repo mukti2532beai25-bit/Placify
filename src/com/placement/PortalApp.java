@@ -4,13 +4,14 @@ package com.placement;
 import com.placement.model.User;
 import com.placement.model.Student;
 import com.placement.model.PlacementAdmin;
+import com.placement.model.Branch;
 import com.placement.service.AuthService;
+import com.placement.dao.StudentDAO;
 import com.placement.ui.StudentMenu;
 import com.placement.ui.AdminMenu;
 import com.placement.exception.InvalidInputException;
 import com.placement.exception.RecordNotFoundException;
-import com.placement.repository.DataStore;
-import com.placement.model.Branch;
+import com.placement.exception.DataAccessException;
 
 import java.util.Scanner;
 
@@ -18,6 +19,7 @@ public class PortalApp {
 
     private static final Scanner scanner = new Scanner(System.in);
     private static final AuthService authService = new AuthService();
+    private static final StudentDAO studentDAO = new StudentDAO();
 
     public static void main(String[] args) {
 
@@ -37,7 +39,6 @@ public class PortalApp {
             choice = readInt("Enter your choice: ");
 
             switch (choice) {
-
                 case 1:
                     registerStudent();
                     break;
@@ -59,7 +60,6 @@ public class PortalApp {
         scanner.close();
     }
 
-    // Register a new student.
     private static void registerStudent() {
 
         System.out.println("\n========== STUDENT REGISTRATION ==========");
@@ -75,7 +75,7 @@ public class PortalApp {
 
             System.out.println("\nAvailable Branches:");
 
-            for (Branch branch : DataStore.branches.values()) {
+            for (Branch branch : studentDAO.getAllBranches()) {
                 System.out.println(
                         branch.getBranchId() + ". "
                                 + branch.getBranchName());
@@ -100,10 +100,12 @@ public class PortalApp {
 
         } catch (InvalidInputException | RecordNotFoundException e) {
             System.out.println("Registration failed: " + e.getMessage());
+
+        } catch (DataAccessException e) {
+            System.out.println("Database error: " + e.getMessage());
         }
     }
 
-    // Log in an existing student or admin.
     private static void login() {
 
         System.out.println("\n========== LOGIN ==========");
@@ -116,7 +118,6 @@ public class PortalApp {
 
             System.out.println("\nLogin successful!");
 
-            // Check whether the logged-in user is a student.
             if (user instanceof Student) {
 
                 Student student = (Student) user;
@@ -128,10 +129,7 @@ public class PortalApp {
 
                 studentMenu.show();
 
-            }
-
-            // Check whether the logged-in user is an admin.
-            else if (user instanceof PlacementAdmin) {
+            } else if (user instanceof PlacementAdmin) {
 
                 PlacementAdmin admin = (PlacementAdmin) user;
 
@@ -142,9 +140,7 @@ public class PortalApp {
 
                 adminMenu.show();
 
-            }
-
-            else {
+            } else {
                 System.out.println("Unknown user role.");
             }
 
@@ -153,7 +149,6 @@ public class PortalApp {
         }
     }
 
-    // Read an integer.
     private static int readInt(String message) {
 
         while (true) {
@@ -167,7 +162,6 @@ public class PortalApp {
         }
     }
 
-    // Read a decimal number.
     private static double readDouble(String message) {
 
         while (true) {
@@ -181,7 +175,6 @@ public class PortalApp {
         }
     }
 
-    // Read text.
     private static String readText(String message) {
 
         System.out.print(message);

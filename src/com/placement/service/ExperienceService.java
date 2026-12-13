@@ -1,27 +1,30 @@
 
 package com.placement.service;
 
+import com.placement.dao.ExperienceDAO;
 import com.placement.enums.ApplicationStage;
+import com.placement.exception.DataAccessException;
 import com.placement.model.Application;
 import com.placement.model.Drive;
 import com.placement.model.InterviewExperience;
 import com.placement.model.RoundDetail;
 import com.placement.model.TopicTag;
-import com.placement.repository.DataStore;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 
 public class ExperienceService {
 
-    // An experience can be submitted only after results are declared.
+    private final ExperienceDAO experienceDAO = new ExperienceDAO();
+
     public boolean canSubmitExperience(Application application) {
         return application != null
                 && application.getStage() == ApplicationStage.RESULT_DECLARED;
     }
 
-    // Round numbers must be sequential: 1, 2, 3, and so on.
     public boolean validateRounds(List<RoundDetail> rounds) {
+
         if (rounds == null || rounds.isEmpty()) {
             return false;
         }
@@ -37,40 +40,69 @@ public class ExperienceService {
         return true;
     }
 
-    // Save a new interview experience.
-    public boolean logExperience(Application application,
-                                 InterviewExperience experience) {
+    // Save an interview experience directly to MySQL.
+    public boolean logExperience(
+            Application application,
+            InterviewExperience experience) {
 
         if (!canSubmitExperience(application)) {
-            System.out.println("You can submit an experience only after results are declared.");
+            System.out.println(
+                    "You can submit an experience only after results are declared.");
             return false;
         }
 
         if (experience == null || !validateRounds(experience.getRounds())) {
-            System.out.println("Invalid interview experience or round details.");
+            System.out.println(
+                    "Invalid interview experience or round details.");
             return false;
         }
 
-        experience.setExperienceId(DataStore.nextExperienceId());
         experience.setApplicationId(application.getApplicationId());
 
-        DataStore.experiences.add(experience);
+        try {
+            int generatedId =
+                    experienceDAO.saveExperience(experience, application);
 
-        System.out.println("Interview experience saved successfully.");
-        return true;
+            System.out.println(
+                    "Interview experience saved successfully to MySQL.");
+
+            System.out.println("Experience ID: " + generatedId);
+
+            return true;
+
+        } catch (DataAccessException e) {
+            System.out.println(
+                    "Could not save interview experience: " + e.getMessage());
+            return false;
+        }
     }
 
-    // Search experiences using words in their tips.
-    public String searchArchive(List<InterviewExperience> experiences,
-                                String keyword) {
+    // Retrieve all interview experiences from MySQL.
+    public List<InterviewExperience> getAllExperiences() {
 
-        if (experiences == null || keyword == null || keyword.trim().isEmpty()) {
+        try {
+            return experienceDAO.findAll();
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while retrieving interview experiences.",
+                    e);
+        }
+    }
+
+    public String searchArchive(
+            List<InterviewExperience> experiences,
+            String keyword) {
+
+        if (experiences == null || keyword == null
+                || keyword.trim().isEmpty()) {
             return "No matching experiences found.";
         }
 
         StringBuilder result = new StringBuilder();
 
         for (InterviewExperience experience : experiences) {
+
             if (experience == null || experience.getTips() == null) {
                 continue;
             }
@@ -88,14 +120,11 @@ public class ExperienceService {
             }
         }
 
-        if (result.length() == 0) {
-            return "No matching experiences found.";
-        }
-
-        return result.toString();
+        return result.length() == 0
+                ? "No matching experiences found."
+                : result.toString();
     }
 
-    // Count how frequently each topic appears.
     public TreeMap<String, Integer> countTopicFrequencies(
             List<InterviewExperience> experiences) {
 
@@ -106,24 +135,29 @@ public class ExperienceService {
         }
 
         for (InterviewExperience experience : experiences) {
+
             if (experience == null || experience.getRounds() == null) {
                 continue;
             }
 
             for (RoundDetail round : experience.getRounds()) {
+
                 if (round == null || round.getTopicTags() == null) {
                     continue;
                 }
 
                 for (TopicTag tag : round.getTopicTags()) {
+
                     if (tag == null || tag.getTagName() == null) {
                         continue;
                     }
 
                     String topic = tag.getTagName();
 
-                    topicCounts.put(topic,
-                            topicCounts.getOrDefault(topic, 0) + 1);
+                    topicCounts.put(
+                            topic,
+                            topicCounts.getOrDefault(topic, 0) + 1
+                    );
                 }
             }
         }
@@ -131,7 +165,6 @@ public class ExperienceService {
         return topicCounts;
     }
 
-    // Search experiences by the company where the student interviewed.
     public String searchByCompany(
             List<InterviewExperience> experiences,
             List<Application> applications,
@@ -146,11 +179,13 @@ public class ExperienceService {
         StringBuilder result = new StringBuilder();
 
         for (InterviewExperience experience : experiences) {
+
             if (experience == null) {
                 continue;
             }
 
             for (Application application : applications) {
+
                 if (application == null
                         || application.getApplicationId()
                         != experience.getApplicationId()) {
@@ -158,6 +193,7 @@ public class ExperienceService {
                 }
 
                 for (Drive drive : drives) {
+
                     if (drive == null
                             || drive.getDriveId() != application.getDriveId()
                             || drive.getCompany() == null) {
@@ -184,9 +220,9 @@ public class ExperienceService {
                 : result.toString();
     }
 
-    // Search experiences by a topic such as DSA, SQL, or DBMS.
     public String searchByTopic(
-            List<InterviewExperience> experiences, String topicName) {
+            List<InterviewExperience> experiences,
+            String topicName) {
 
         if (experiences == null || topicName == null
                 || topicName.trim().isEmpty()) {
@@ -196,6 +232,7 @@ public class ExperienceService {
         StringBuilder result = new StringBuilder();
 
         for (InterviewExperience experience : experiences) {
+
             if (experience == null || experience.getRounds() == null) {
                 continue;
             }
@@ -203,13 +240,16 @@ public class ExperienceService {
             boolean matched = false;
 
             for (RoundDetail round : experience.getRounds()) {
+
                 if (round == null || round.getTopicTags() == null) {
                     continue;
                 }
 
                 for (TopicTag tag : round.getTopicTags()) {
+
                     if (tag != null && tag.getTagName() != null
-                            && tag.getTagName().equalsIgnoreCase(topicName.trim())) {
+                            && tag.getTagName().equalsIgnoreCase(
+                                    topicName.trim())) {
                         matched = true;
                         break;
                     }

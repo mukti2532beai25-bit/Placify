@@ -1,4 +1,3 @@
-
 package com.placement.enums;
 
 public enum RoundType {
@@ -6,5 +5,7 @@ public enum RoundType {
     HR,
     CODING,
     GD,
-    APTITUDE
+    APTITUDE,
+    ONLINE_ASSESSMENT,
+    MANAGERIAL
 }

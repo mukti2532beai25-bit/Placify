@@ -1,0 +1,146 @@
+package com.placement.service;
+
+import com.placement.model.*;
+import com.placement.repository.DataStore;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+public class NotificationService {
+
+    // Notify students who satisfy the eligibility criteria of a new drive.
+    public int notifyEligibleStudentsOnNewDrive(Drive drive, String message) {
+        if (drive == null || message == null || message.trim().isEmpty()) {
+            return 0;
+        }
+
+        Set<Integer> eligibleStudentIds = new LinkedHashSet<>();
+
+        for (EligibilityCriteria criteria : DataStore.eligibilityList) {
+            if (criteria.getDriveId() != drive.getDriveId()) {
+                continue;
+            }
+
+            for (Student student : DataStore.students) {
+                if (student.getBranch() == null) {
+                    continue;
+                }
+
+                if (student.getBranch().getBranchId() == criteria.getBranchId()
+                        && criteria.isSatisfiedBy(
+                                student.getCgpa(), student.getBacklogs())) {
+                    eligibleStudentIds.add(student.getId());
+                }
+            }
+        }
+
+        return dispatchNotification(
+                drive.getDriveId(), message, "NewDrive", eligibleStudentIds);
+    }
+
+    // Notify students who have applied to a drive when their stage is updated.
+    public int notifyApplicantsOnStageUpdate(int driveId, String message) {
+        if (message == null || message.trim().isEmpty()) {
+            return 0;
+        }
+
+        Set<Integer> applicantIds = new LinkedHashSet<>();
+
+        for (Application application : DataStore.applications) {
+            if (application.getDriveId() == driveId) {
+                applicantIds.add(application.getStudentId());
+            }
+        }
+
+        return dispatchNotification(
+                driveId, message, "StageUpdate", applicantIds);
+    }
+
+    // Create one notification and link it to all intended students.
+    private int dispatchNotification(
+            int driveId, String message, String type,
+            Set<Integer> studentIds) {
+
+        if (studentIds.isEmpty()) {
+            return 0;
+        }
+
+        Notification notification = new Notification(
+                DataStore.nextNotificationId(),
+                driveId,
+                message,
+                type
+        );
+
+        DataStore.notifications.add(notification);
+
+        for (int studentId : studentIds) {
+            DataStore.studentNotifications.add(
+                    new StudentNotification(studentId,
+                            notification.getNotificationId())
+            );
+        }
+
+        return studentIds.size();
+    }
+
+    // Prevent students from voting on their own interview experiences.
+    // Also prevents the same student from voting more than once.
+    public boolean voteForExperience(int studentId, int experienceId) {
+        InterviewExperience experience = null;
+
+        for (InterviewExperience item : DataStore.experiences) {
+            if (item.getExperienceId() == experienceId) {
+                experience = item;
+                break;
+            }
+        }
+
+        if (experience == null) {
+            return false;
+        }
+
+        Application ownerApplication = null;
+
+        for (Application application : DataStore.applications) {
+            if (application.getApplicationId()
+                    == experience.getApplicationId()) {
+                ownerApplication = application;
+                break;
+            }
+        }
+
+        if (ownerApplication == null
+                || ownerApplication.getStudentId() == studentId) {
+            return false;
+        }
+
+        for (ExperienceVote vote : DataStore.experienceVotes) {
+            if (vote.getStudentId() == studentId
+                    && vote.getExperienceId() == experienceId) {
+                return false;
+            }
+        }
+
+        DataStore.experienceVotes.add(
+                new ExperienceVote(studentId, experienceId,
+                        LocalDateTime.now())
+        );
+
+        return true;
+    }
+
+    // Count helpful votes received by an experience.
+    public int getVoteCount(int experienceId) {
+        int count = 0;
+
+        for (ExperienceVote vote : DataStore.experienceVotes) {
+            if (vote.getExperienceId() == experienceId) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+}

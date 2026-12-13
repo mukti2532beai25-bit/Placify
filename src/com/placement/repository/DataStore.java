@@ -21,6 +21,10 @@ public class DataStore {
     public static final List<InterviewExperience> experiences = new ArrayList<>();
     public static final Set<TopicTag> topicTags = new HashSet<>();
 
+    public static final List<ExperienceVote> experienceVotes = new ArrayList<>();
+    public static final List<Notification> notifications = new ArrayList<>();
+    public static final List<StudentNotification> studentNotifications = new ArrayList<>();
+
     private static int userIdSeq = 1;
     private static int branchIdSeq = 1;
     private static int companyIdSeq = 1;
@@ -28,6 +32,7 @@ public class DataStore {
     private static int applicationIdSeq = 1;
     private static int experienceIdSeq = 1;
     private static int tagIdSeq = 1;
+    private static int notificationIdSeq = 1;
 
     public static int nextUserId() { return userIdSeq++; }
     public static int nextBranchId() { return branchIdSeq++; }
@@ -36,6 +41,7 @@ public class DataStore {
     public static int nextApplicationId() { return applicationIdSeq++; }
     public static int nextExperienceId() { return experienceIdSeq++; }
     public static int nextTagId() { return tagIdSeq++; }
+    public static int nextNotificationId() { return notificationIdSeq++; }
     static {
         Branch cse = new Branch(nextBranchId(), "CSE", "Computer Science");
         Branch it  = new Branch(nextBranchId(), "IT", "Computer Science");
