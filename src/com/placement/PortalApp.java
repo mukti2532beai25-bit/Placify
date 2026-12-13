@@ -1,18 +1,17 @@
 
 package com.placement;
 
-import com.placement.model.User;
-import com.placement.model.Student;
-import com.placement.model.PlacementAdmin;
-import com.placement.model.Branch;
-import com.placement.service.AuthService;
 import com.placement.dao.StudentDAO;
-import com.placement.ui.StudentMenu;
-import com.placement.ui.AdminMenu;
+import com.placement.exception.DataAccessException;
 import com.placement.exception.InvalidInputException;
 import com.placement.exception.RecordNotFoundException;
-import com.placement.exception.DataAccessException;
-
+import com.placement.model.Branch;
+import com.placement.model.PlacementAdmin;
+import com.placement.model.Student;
+import com.placement.model.User;
+import com.placement.service.AuthService;
+import com.placement.ui.AdminMenu;
+import com.placement.ui.StudentMenu;
 import java.util.Scanner;
 
 public class PortalApp {
@@ -126,7 +125,7 @@ public class PortalApp {
 
                 StudentMenu studentMenu =
                         new StudentMenu(student, scanner);
-
+               
                 studentMenu.show();
 
             } else if (user instanceof PlacementAdmin) {

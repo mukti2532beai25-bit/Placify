@@ -9,7 +9,6 @@ import com.placement.model.Student;
 import com.placement.service.ApplicationService;
 import com.placement.service.DriveService;
 import com.placement.service.StudentService;
-
 import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Scanner;
@@ -47,6 +46,9 @@ public class StudentMenu {
     }
 
     public void show() {
+
+        System.out.println("### UPDATED STUDENT MENU RUNNING ###");
+
         int choice = -1;
 
         do {
@@ -77,6 +79,8 @@ public class StudentMenu {
                 continue;
             }
 
+            System.out.println("DEBUG: Selected choice = " + choice);
+
             switch (choice) {
 
                 case 1:
@@ -97,6 +101,7 @@ public class StudentMenu {
                     break;
 
                 case 4:
+                    System.out.println("DEBUG: Entered case 4!");
                     handleViewEligibleDrives();
                     break;
 
@@ -171,21 +176,31 @@ public class StudentMenu {
         }
     }
 
-    private void handleViewEligibleDrives() {
+ 
+private void handleViewEligibleDrives() {
+
+    try {
         List<Drive> eligible =
                 driveService.getEligibleDrives(loggedInStudent);
+
+        System.out.println("\n--- Eligible Placement Drives ---");
 
         if (eligible.isEmpty()) {
             System.out.println("No eligible drives available right now.");
             return;
         }
 
-        System.out.println("\n--- Eligible Drives ---");
-
         for (Drive drive : eligible) {
             System.out.println(drive);
         }
+
+    } catch (Exception e) {
+        System.out.println(
+                "Error retrieving eligible drives: " + e.getMessage()
+        );
     }
+}
+
 
     private void handleApplyToDrive() {
         try {

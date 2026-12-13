@@ -36,6 +36,30 @@ CREATE TABLE STUDENT (
         REFERENCES BRANCH(BranchID)
         ON UPDATE CASCADE ON DELETE RESTRICT
 );
+CREATE TABLE IF NOT EXISTS INTERVIEW_SESSION (
+    SessionID INT NOT NULL AUTO_INCREMENT,
+    ApplicationID INT NOT NULL,
+    PanelName VARCHAR(100) NOT NULL,
+    RoomResource VARCHAR(100) NOT NULL,
+    StartTime DATETIME NOT NULL,
+    EndTime DATETIME NOT NULL,
+
+    PRIMARY KEY (SessionID),
+
+    KEY idx_interview_application (ApplicationID),
+    KEY idx_interview_time (StartTime, EndTime),
+    KEY idx_interview_panel (PanelName),
+    KEY idx_interview_room (RoomResource),
+
+    CONSTRAINT fk_interview_application
+        FOREIGN KEY (ApplicationID)
+        REFERENCES APPLICATION(ApplicationID)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    CONSTRAINT chk_interview_time
+        CHECK (EndTime > StartTime)
+) ENGINE=InnoDB;
 
 -- 4. STUDENT_PHONE (Multivalued phones)
 CREATE TABLE STUDENT_PHONE (

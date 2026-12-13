@@ -8,7 +8,6 @@ import com.placement.exception.DataAccessException;
 import com.placement.model.Company;
 import com.placement.model.Drive;
 import com.placement.model.EligibilityCriteria;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -33,9 +32,9 @@ public class DriveDAO {
             + "d.Role, d.PackageOffered, d.ApplicationDeadline, "
             + "d.NumberOfRounds, d.DriveType, d.DriveYear, "
             + "d.HiringCycle, d.Location, d.JoiningDate, d.Status, "
-            + "c.Name AS CompanyName, "
-            + "c.Industry AS CompanyIndustry, "
-            + "c.Website AS CompanyWebsite, "
+            + "c.Name, "
+            + "c.Industry, "
+            + "c.Website, "
             + "c.HeadquartersLocation "
             + "FROM DRIVE d "
             + "JOIN COMPANY c ON d.CompanyID = c.CompanyID ";

@@ -5,10 +5,9 @@ import com.placement.db.DBConnection;
 import com.placement.exception.DataAccessException;
 import com.placement.exception.RecordNotFoundException;
 import com.placement.model.Branch;
+import com.placement.model.PlacementAdmin;
 import com.placement.model.Student;
 import com.placement.model.User;
-import com.placement.model.PlacementAdmin;
-
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -20,7 +19,6 @@ import java.util.List;
 
 public class StudentDAO {
 
-    // Add a student and their account and phone numbers.
     public void addStudent(Student student) throws DataAccessException {
 
         String userSql =
@@ -101,7 +99,6 @@ public class StudentDAO {
         }
     }
 
-    // Retrieve one student by ID.
     public Student getStudentById(int studentId)
             throws DataAccessException, RecordNotFoundException {
 
@@ -135,7 +132,6 @@ public class StudentDAO {
         }
     }
 
-    // Retrieve all students.
     public List<Student> getAllStudents() throws DataAccessException {
 
         String sql =
@@ -240,8 +236,6 @@ public User findUserByEmail(String email)
     }
 }
 
-
-    // Retrieve a branch by ID.
     public Branch getBranchById(int branchId)
             throws DataAccessException, RecordNotFoundException {
 
@@ -273,7 +267,6 @@ public User findUserByEmail(String email)
         }
     }
 
-    // Retrieve all branches.
     public List<Branch> getAllBranches() throws DataAccessException {
 
         String sql =
@@ -300,7 +293,6 @@ public User findUserByEmail(String email)
         }
     }
 
-    // Update student academic information.
     public void updateAcademicProfile(
             int studentId, double cgpa, int backlogs)
             throws DataAccessException, RecordNotFoundException {
@@ -327,7 +319,6 @@ public User findUserByEmail(String email)
         }
     }
 
-    // Delete a student account.
     public void deleteStudent(int studentId)
             throws DataAccessException, RecordNotFoundException {
 
@@ -351,7 +342,6 @@ public User findUserByEmail(String email)
         }
     }
 
-    // Build a Student object from a database row.
     private Student buildStudentFromRow(
             Connection conn, ResultSet rs) throws SQLException {
 
@@ -378,7 +368,6 @@ public User findUserByEmail(String email)
                 phones);
     }
 
-    // Retrieve phone numbers belonging to a student.
     private String[] getStudentPhones(
             Connection conn, int studentId) throws SQLException {
 
