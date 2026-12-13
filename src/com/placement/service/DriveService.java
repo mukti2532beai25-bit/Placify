@@ -1,6 +1,9 @@
+
 package com.placement.service;
+
+import com.placement.dao.DriveDAO;
 import com.placement.enums.DriveStatus;
-import com.placement.enums.DriveType;
+import com.placement.exception.DataAccessException;
 import com.placement.exception.InvalidInputException;
 import com.placement.exception.NotEligibleException;
 import com.placement.exception.RecordNotFoundException;
@@ -9,200 +12,350 @@ import com.placement.model.Drive;
 import com.placement.model.EligibilityCriteria;
 import com.placement.model.Student;
 import com.placement.util.DriveDeadlineComparator;
-import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
-/** Companies, drives, eligibility criteria. Keeps upcoming drives in a TreeSet ordered by deadline. */
 public class DriveService {
 
-    private final Map<Integer, Company> companies = new HashMap<>();
-    private final Map<Integer, Drive> drives = new HashMap<>();
-    private final Map<Integer, List<EligibilityCriteria>> criteriaByDrive = new HashMap<>();
-    private final TreeSet<Drive> upcomingDrives = new TreeSet<>(new DriveDeadlineComparator());
+    private final DriveDAO driveDAO = new DriveDAO();
 
-    private int nextCompanyId = 1;
-    private int nextDriveId = 1;
-
-    // ---------------- companies
-
-    public Company addCompany(String name, String industry, String website, String headquartersLocation)
+    public Company addCompany(
+            String name,
+            String industry,
+            String website,
+            String headquartersLocation)
             throws InvalidInputException {
+
         if (name == null || name.isBlank()) {
             throw new InvalidInputException("Company name is required.");
         }
-        for (Company c : companies.values()) {
-            if (c.getName().equalsIgnoreCase(name.trim())) {
-                throw new InvalidInputException("Company '" + name.trim() + "' already exists.");
-            }
+
+        if (industry == null || industry.isBlank()) {
+            throw new InvalidInputException("Company industry is required.");
         }
-        Company company = new Company(nextCompanyId++, name.trim(), industry, website, headquartersLocation);
-        companies.put(company.getCompanyId(), company);
-        return company;
+
+        Company company = new Company(
+                0,
+                name.trim(),
+                industry.trim(),
+                website == null ? null : website.trim(),
+                headquartersLocation == null ? null : headquartersLocation.trim()
+        );
+
+        try {
+            driveDAO.addCompany(company);
+            return company;
+
+        } catch (DataAccessException e) {
+            throw new InvalidInputException(
+                    "Could not save company: " + e.getMessage(), e);
+        }
     }
 
-    public Company findCompany(int companyId) throws RecordNotFoundException {
-        Company c = companies.get(companyId);
-        if (c == null) {
-            throw new RecordNotFoundException("Company with ID " + companyId + " was not found.");
+    public Company findCompany(int companyId)
+            throws RecordNotFoundException {
+
+        try {
+            Company company = driveDAO.getCompanyById(companyId);
+
+            if (company == null) {
+                throw new RecordNotFoundException("Company", companyId);
+            }
+
+            return company;
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while finding company.", e);
         }
-        return c;
     }
 
     public List<Company> getAllCompanies() {
-        List<Company> list = new ArrayList<>(companies.values());
-        list.sort(Comparator.comparingInt(Company::getCompanyId));
-        return list;
+
+        try {
+            return driveDAO.getAllCompanies();
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while loading companies.", e);
+        }
     }
 
-    // ---------------- drives
-
-    public Drive createDrive(int companyId, int adminId, String role, double packageOffered,
-                             LocalDate deadline, int numberOfRounds)
+    public Drive createDrive(
+            int companyId,
+            int adminId,
+            String role,
+            double packageOffered,
+            java.time.LocalDate deadline,
+            int numberOfRounds)
             throws RecordNotFoundException, InvalidInputException {
+
+        return createDrive(
+                companyId,
+                adminId,
+                role,
+                packageOffered,
+                deadline,
+                numberOfRounds,
+                Collections.emptyList()
+        );
+    }
+
+    public Drive createDrive(
+            int companyId,
+            int adminId,
+            String role,
+            double packageOffered,
+            java.time.LocalDate deadline,
+            int numberOfRounds,
+            List<EligibilityCriteria> criteria)
+            throws RecordNotFoundException, InvalidInputException {
+
         Company company = findCompany(companyId);
+
         if (role == null || role.isBlank()) {
             throw new InvalidInputException("Role is required.");
         }
-        if (packageOffered <= 0) {
+
+        if (!Double.isFinite(packageOffered) || packageOffered <= 0) {
             throw new InvalidInputException("Package must be positive.");
         }
+
         if (numberOfRounds < 1) {
-            throw new InvalidInputException("A drive needs at least one round.");
+            throw new InvalidInputException(
+                    "A drive needs at least one round.");
         }
-        if (deadline == null || deadline.isBefore(LocalDate.now())) {
-            throw new InvalidInputException("Deadline must be today or a future date.");
+
+        if (deadline == null ||
+                deadline.isBefore(java.time.LocalDate.now())) {
+
+            throw new InvalidInputException(
+                    "Deadline must be today or a future date.");
         }
-              Drive drive = new Drive(nextDriveId++, company, adminId, role.trim(), packageOffered,
-                deadline, numberOfRounds, DriveStatus.UPCOMING, DriveType.FULL_TIME);
-        drives.put(drive.getDriveId(), drive);
-        upcomingDrives.add(drive);
-        return drive;
+
+        Drive drive = new Drive(
+                0,
+                company,
+                adminId,
+                role.trim(),
+                packageOffered,
+                deadline,
+                numberOfRounds,
+                DriveStatus.UPCOMING,
+                com.placement.enums.DriveType.FULL_TIME
+        );
+
+        try {
+            driveDAO.addDrive(drive, criteria);
+            return drive;
+
+        } catch (DataAccessException e) {
+            throw new InvalidInputException(
+                    "Could not save placement drive: " + e.getMessage(), e);
+        }
     }
 
-    public Drive findDrive(int driveId) throws RecordNotFoundException {
-        Drive d = drives.get(driveId);
-        if (d == null) {
-            throw new RecordNotFoundException("Drive with ID " + driveId + " was not found.");
+    public Drive findDrive(int driveId)
+            throws RecordNotFoundException {
+
+        try {
+            Drive drive = driveDAO.getDriveById(driveId);
+
+            if (drive == null) {
+                throw new RecordNotFoundException("Drive", driveId);
+            }
+
+            return drive;
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while finding drive.", e);
         }
-        return d;
     }
 
-    // ---------------- eligibility criteria
-
-    /** Adds the cut-off for one branch, or updates it if that branch already has one for this drive. */
-    public EligibilityCriteria addEligibility(int driveId, int branchId, double minCgpa, int maxBacklogs)
+    public EligibilityCriteria addEligibility(
+            int driveId,
+            int branchId,
+            double minCgpa,
+            int maxBacklogs)
             throws RecordNotFoundException, InvalidInputException {
-        findDrive(driveId);
-        if (minCgpa < 0 || minCgpa > 10) {
-            throw new InvalidInputException("Minimum CGPA must be between 0 and 10.");
+
+        if (minCgpa < 0 || minCgpa > 10 || !Double.isFinite(minCgpa)) {
+            throw new InvalidInputException(
+                    "Minimum CGPA must be between 0 and 10.");
         }
+
         if (maxBacklogs < 0) {
-            throw new InvalidInputException("Max backlogs cannot be negative.");
+            throw new InvalidInputException(
+                    "Max backlogs cannot be negative.");
         }
-        List<EligibilityCriteria> list = criteriaByDrive.computeIfAbsent(driveId, k -> new ArrayList<>());
-        for (EligibilityCriteria ec : list) {
-            if (ec.getBranchId() == branchId) {
-                ec.setMinCGPA(minCgpa);
-                ec.setMaxBacklogs(maxBacklogs);
-                return ec;
-            }
+
+        findDrive(driveId);
+
+        EligibilityCriteria criteria = new EligibilityCriteria(
+                driveId,
+                branchId,
+                minCgpa,
+                maxBacklogs
+        );
+
+        try {
+            driveDAO.saveEligibility(criteria);
+            return criteria;
+
+        } catch (DataAccessException e) {
+            throw new InvalidInputException(
+                    "Could not save eligibility criteria.", e);
         }
-        EligibilityCriteria ec = new EligibilityCriteria(driveId, branchId, minCgpa, maxBacklogs);
-        list.add(ec);
-        return ec;
     }
 
-    public Optional<EligibilityCriteria> getCriteria(int driveId, int branchId) {
-        for (EligibilityCriteria ec : criteriaByDrive.getOrDefault(driveId, Collections.emptyList())) {
-            if (ec.getBranchId() == branchId) {
-                return Optional.of(ec);
-            }
-        }
-        return Optional.empty();
+    public Optional<EligibilityCriteria> getCriteria(
+            int driveId,
+            int branchId) {
+
+        return getCriteriaFor(driveId)
+                .stream()
+                .filter(c -> c.getBranchId() == branchId)
+                .findFirst();
     }
 
     public List<EligibilityCriteria> getCriteriaFor(int driveId) {
-        return new ArrayList<>(criteriaByDrive.getOrDefault(driveId, Collections.emptyList()));
+
+        try {
+            return driveDAO.getEligibilityForDrive(driveId);
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while loading eligibility criteria.", e);
+        }
     }
 
-    /** Throws NotEligibleException with a specific reason if the student fails branch, CGPA or backlog rules. */
-    public void checkEligibility(Student student, Drive drive) throws NotEligibleException {
-        if (student.getBranch() == null) {
-            throw new NotEligibleException("Student has no branch assigned.");
+    public void checkEligibility(
+            Student student,
+            Drive drive)
+            throws NotEligibleException {
+
+        if (student == null || student.getBranch() == null) {
+            throw new NotEligibleException(
+                    "Student has no branch assigned.");
         }
-        int branchId = student.getBranch().getBranchId();
-        Optional<EligibilityCriteria> rule = getCriteria(drive.getDriveId(), branchId);
+
+        Optional<EligibilityCriteria> rule = getCriteria(
+                drive.getDriveId(),
+                student.getBranch().getBranchId()
+        );
+
         if (rule.isEmpty()) {
-            throw new NotEligibleException("Branch " + student.getBranch().getBranchName()
-                    + " is not eligible for drive #" + drive.getDriveId() + ".");
+            throw new NotEligibleException(
+                    "Branch " + student.getBranch().getBranchName()
+                    + " is not eligible for drive #"
+                    + drive.getDriveId() + ".");
         }
+
         EligibilityCriteria ec = rule.get();
+
         if (student.getCgpa() < ec.getMinCGPA()) {
-            throw new NotEligibleException(String.format("CGPA %.2f is below the required %.2f.",
-                    student.getCgpa(), ec.getMinCGPA()));
+            throw new NotEligibleException(
+                    String.format(
+                            "CGPA %.2f is below the required %.2f.",
+                            student.getCgpa(),
+                            ec.getMinCGPA()
+                    )
+            );
         }
+
         if (student.getBacklogs() > ec.getMaxBacklogs()) {
-            throw new NotEligibleException("Backlogs " + student.getBacklogs()
-                    + " exceed the allowed " + ec.getMaxBacklogs() + ".");
+            throw new NotEligibleException(
+                    "Backlogs " + student.getBacklogs()
+                    + " exceed the allowed "
+                    + ec.getMaxBacklogs() + ".");
         }
     }
 
     public boolean isEligible(Student student, Drive drive) {
+
         try {
             checkEligibility(student, drive);
             return true;
+
         } catch (NotEligibleException e) {
             return false;
         }
     }
 
-    // ---------------- filtering and queries
-
-    /** Drives still open for applications that this student qualifies for, earliest deadline first. */
     public List<Drive> getEligibleDrives(Student student) {
-        refreshStatuses();
-        List<Drive> result = new ArrayList<>();
-        for (Drive d : upcomingDrives) {
-            if (isEligible(student, d)) {
-                result.add(d);
-            }
+
+        if (student == null || student.getBranch() == null) {
+            return new ArrayList<>();
         }
-        return result;
+
+        try {
+            return driveDAO.getEligibleDrives(
+                    student.getBranch().getBranchId(),
+                    student.getCgpa(),
+                    student.getBacklogs()
+            );
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while loading eligible drives.", e);
+        }
     }
 
-    /** Read-only view, so outside code cannot corrupt the TreeSet. */
     public SortedSet<Drive> getUpcomingDrives() {
-        refreshStatuses();
-        return Collections.unmodifiableSortedSet(upcomingDrives);
+
+        try {
+            SortedSet<Drive> result =
+                    new TreeSet<>(new DriveDeadlineComparator());
+
+            result.addAll(
+                    driveDAO.getDrivesByStatus(DriveStatus.UPCOMING)
+            );
+
+            return Collections.unmodifiableSortedSet(result);
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while loading upcoming drives.", e);
+        }
     }
 
-    /** All drives in the order the caller chooses, e.g. new PackageComparator() in Part 2. */
     public List<Drive> getAllDrives(Comparator<Drive> order) {
-        List<Drive> list = new ArrayList<>(drives.values());
-        list.sort(order);
-        return list;
+
+        try {
+            List<Drive> result = driveDAO.getAllDrives();
+            result.sort(order);
+            return result;
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Database error while loading drives.", e);
+        }
     }
 
-    // ---------------- status handling
-
-    /** Moves drives whose deadline has passed from UPCOMING to ONGOING and out of the TreeSet. */
     public void refreshStatuses() {
-        LocalDate today = LocalDate.now();
-        List<Drive> expired = new ArrayList<>();
-        for (Drive d : upcomingDrives) {
-            if (d.getApplicationDeadline().isBefore(today)) {
-                expired.add(d);
-            }
-        }
-        for (Drive d : expired) {
-            upcomingDrives.remove(d);
-            d.setDriveStatus(DriveStatus.ONGOING);
-        }
+        // Status and deadline filtering are performed by database queries.
     }
 
-    public void closeDrive(int driveId) throws RecordNotFoundException {
-        Drive d = findDrive(driveId);
-        upcomingDrives.remove(d);
-        d.setDriveStatus(DriveStatus.CLOSED);
+    public void closeDrive(int driveId)
+            throws RecordNotFoundException {
+
+        findDrive(driveId);
+
+        try {
+            driveDAO.updateDriveStatus(
+                    driveId,
+                    DriveStatus.CLOSED
+            );
+
+        } catch (DataAccessException e) {
+            throw new IllegalStateException(
+                    "Could not close drive.", e);
+        }
     }
 }

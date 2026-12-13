@@ -1,28 +1,43 @@
 
 package com.placement.ui;
 
-import com.placement.model.Student;
-import java.util.Scanner;
-import com.placement.model.InterviewExperience;
-import com.placement.repository.DataStore;
-import com.placement.model.Application;
-import com.placement.service.ExperienceService;
 import com.placement.enums.ApplicationStage;
 import com.placement.enums.Difficulty;
-import com.placement.model.RoundDetail;
-import com.placement.model.TopicTag;
 import com.placement.enums.RoundType;
+import com.placement.model.Application;
+import com.placement.model.InterviewExperience;
+import com.placement.model.RoundDetail;
+import com.placement.model.Student;
+import com.placement.model.TopicTag;
+import com.placement.repository.DataStore;
+import com.placement.service.ApplicationService;
+import com.placement.service.DriveService;
+import com.placement.service.ExperienceService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Scanner;
+import java.util.TreeMap;
 
 public class ArchiveMenu {
 
     private final Student loggedInStudent;
     private final Scanner scanner;
 
+    private final ExperienceService experienceService;
+    private final ApplicationService applicationService;
+
     public ArchiveMenu(Student student, Scanner scanner) {
+
         this.loggedInStudent = student;
         this.scanner = scanner;
+
+        this.experienceService = new ExperienceService();
+
+        this.applicationService = new ApplicationService(
+                new DriveService(),
+                id -> id == student.getId() ? student : null
+        );
     }
 
     public void show() {
@@ -75,24 +90,65 @@ public class ArchiveMenu {
         } while (choice != 0);
     }
 
+    private List<InterviewExperience> fetchExperiences() {
+
+        try {
+            return experienceService.getAllExperiences();
+
+        } catch (RuntimeException e) {
+            System.out.println(
+                    "Error retrieving interview experiences: "
+                    + e.getMessage()
+            );
+
+            return new ArrayList<>();
+        }
+    }
+
     private void viewAllExperiences() {
 
-        if (DataStore.experiences.isEmpty()) {
-            System.out.println("\nNo interview experiences available yet.");
+        List<InterviewExperience> experiences = fetchExperiences();
+
+        if (experiences.isEmpty()) {
+            System.out.println(
+                    "\nNo interview experiences available yet."
+            );
             return;
         }
 
         System.out.println("\n======= ALL INTERVIEW EXPERIENCES =======");
 
-        for (InterviewExperience experience : DataStore.experiences) {
+        for (InterviewExperience experience : experiences) {
 
-            System.out.println("\nExperience ID: " + experience.getExperienceId());
-            System.out.println("Difficulty: " + experience.getDifficulty());
-            System.out.println("Tips: " + experience.getTips());
-            System.out.println("Anonymous: " + experience.isAnonymous());
-            System.out.println("Date Posted: " + experience.getDatePosted());
+            System.out.println(
+                    "\nExperience ID: "
+                    + experience.getExperienceId()
+            );
 
-            System.out.println("Number of Rounds: " + experience.getRounds().size());
+            System.out.println(
+                    "Difficulty: "
+                    + experience.getDifficulty()
+            );
+
+            System.out.println(
+                    "Tips: "
+                    + experience.getTips()
+            );
+
+            System.out.println(
+                    "Anonymous: "
+                    + experience.isAnonymous()
+            );
+
+            System.out.println(
+                    "Date Posted: "
+                    + experience.getDatePosted()
+            );
+
+            System.out.println(
+                    "Number of Rounds: "
+                    + experience.getRounds().size()
+            );
         }
     }
 
@@ -102,31 +158,44 @@ public class ArchiveMenu {
         System.out.println("1. Search by Tips");
         System.out.println("2. Search by Company");
         System.out.println("3. Search by Difficulty");
+
         System.out.print("Enter choice: ");
 
         int choice = scanner.nextInt();
         scanner.nextLine();
 
-        ExperienceService service = new ExperienceService();
+        List<InterviewExperience> experiences = fetchExperiences();
+
+        if (experiences.isEmpty()) {
+            System.out.println("No interview experiences available.");
+            return;
+        }
 
         if (choice == 1) {
 
             System.out.print("Enter keyword: ");
             String keyword = scanner.nextLine();
 
-            System.out.println(service.searchArchive(
-                    DataStore.experiences, keyword));
+            System.out.println(
+                    experienceService.searchArchive(
+                            experiences,
+                            keyword
+                    )
+            );
 
         } else if (choice == 2) {
 
             System.out.print("Enter company name: ");
             String companyName = scanner.nextLine();
 
-            System.out.println(service.searchByCompany(
-                    DataStore.experiences,
-                    DataStore.applications,
-                    DataStore.drives,
-                    companyName));
+            System.out.println(
+                    experienceService.searchByCompany(
+                            experiences,
+                            DataStore.applications,
+                            DataStore.drives,
+                            companyName
+                    )
+            );
 
         } else if (choice == 3) {
 
@@ -134,6 +203,7 @@ public class ArchiveMenu {
             System.out.println("1. EASY");
             System.out.println("2. MEDIUM");
             System.out.println("3. HARD");
+
             System.out.print("Enter choice: ");
 
             int difficultyChoice = scanner.nextInt();
@@ -142,15 +212,19 @@ public class ArchiveMenu {
             Difficulty difficulty;
 
             switch (difficultyChoice) {
+
                 case 1:
                     difficulty = Difficulty.EASY;
                     break;
+
                 case 2:
                     difficulty = Difficulty.MEDIUM;
                     break;
+
                 case 3:
                     difficulty = Difficulty.HARD;
                     break;
+
                 default:
                     System.out.println("Invalid difficulty!");
                     return;
@@ -158,23 +232,27 @@ public class ArchiveMenu {
 
             boolean found = false;
 
-            for (InterviewExperience experience : DataStore.experiences) {
+            for (InterviewExperience experience : experiences) {
 
                 if (experience.getDifficulty() == difficulty) {
 
-                    System.out.println("Experience ID: "
+                    System.out.println(
+                            "Experience ID: "
                             + experience.getExperienceId()
                             + ", Difficulty: "
                             + experience.getDifficulty()
                             + ", Tips: "
-                            + experience.getTips());
+                            + experience.getTips()
+                    );
 
                     found = true;
                 }
             }
 
             if (!found) {
-                System.out.println("No experiences found for this difficulty.");
+                System.out.println(
+                        "No experiences found for this difficulty."
+                );
             }
 
         } else {
@@ -183,19 +261,30 @@ public class ArchiveMenu {
     }
 
     private void viewTopicFrequencies() {
-        ExperienceService service = new ExperienceService();
 
         System.out.println("\n--- TOPIC FREQUENCIES ---");
 
-        java.util.TreeMap<String, Integer> frequencies = service.countTopicFrequencies(DataStore.experiences);
+        List<InterviewExperience> experiences = fetchExperiences();
+
+        if (experiences.isEmpty()) {
+            System.out.println("No topic data available yet.");
+            return;
+        }
+
+        TreeMap<String, Integer> frequencies =
+                experienceService.countTopicFrequencies(experiences);
 
         if (frequencies.isEmpty()) {
             System.out.println("No topic data available yet.");
             return;
         }
 
-        for (java.util.Map.Entry<String, Integer> entry : frequencies.entrySet()) {
-            System.out.println(entry.getKey() + " : " + entry.getValue());
+        for (Map.Entry<String, Integer> entry
+                : frequencies.entrySet()) {
+
+            System.out.println(
+                    entry.getKey() + " : " + entry.getValue()
+            );
         }
     }
 
@@ -203,12 +292,30 @@ public class ArchiveMenu {
 
         System.out.println("\n--- Your Eligible Applications ---");
 
+        List<Application> applications;
+
+        try {
+
+            applications =
+                    applicationService.getApplicationsForStudent(
+                            loggedInStudent.getId()
+                    );
+
+        } catch (IllegalStateException e) {
+
+            System.out.println(
+                    "Error retrieving applications: "
+                    + e.getMessage()
+            );
+
+            return null;
+        }
+
         boolean found = false;
 
-        for (Application app : DataStore.applications) {
+        for (Application app : applications) {
 
-            if (app.getStudentId() == loggedInStudent.getId()
-                    && app.getStage() == ApplicationStage.RESULT_DECLARED) {
+            if (app.getStage() == ApplicationStage.RESULT_DECLARED) {
 
                 System.out.println(app);
                 found = true;
@@ -216,25 +323,34 @@ public class ArchiveMenu {
         }
 
         if (!found) {
+
             System.out.println("No eligible applications found.");
+
+            System.out.println(
+                    "Interview experiences can only be logged "
+                    + "after final results are declared."
+            );
+
             return null;
         }
 
         System.out.print("Enter Application ID: ");
+
         int applicationId = scanner.nextInt();
         scanner.nextLine();
 
-        for (Application app : DataStore.applications) {
+        for (Application app : applications) {
 
             if (app.getApplicationId() == applicationId
-                    && app.getStudentId() == loggedInStudent.getId()
-                    && app.getStage() == ApplicationStage.RESULT_DECLARED) {
+                    && app.getStage()
+                    == ApplicationStage.RESULT_DECLARED) {
 
                 return app;
             }
         }
 
         System.out.println("Invalid application selection!");
+
         return null;
     }
 
@@ -254,21 +370,26 @@ public class ArchiveMenu {
         System.out.println("3. HARD");
 
         System.out.print("Enter choice: ");
+
         int difficultyChoice = scanner.nextInt();
         scanner.nextLine();
 
         Difficulty difficulty;
 
         switch (difficultyChoice) {
+
             case 1:
                 difficulty = Difficulty.EASY;
                 break;
+
             case 2:
                 difficulty = Difficulty.MEDIUM;
                 break;
+
             case 3:
                 difficulty = Difficulty.HARD;
                 break;
+
             default:
                 System.out.println("Invalid difficulty!");
                 return;
@@ -278,16 +399,23 @@ public class ArchiveMenu {
         String tips = scanner.nextLine();
 
         System.out.print("Post anonymously? (yes/no): ");
-        boolean anonymous = scanner.nextLine().equalsIgnoreCase("yes");
+
+        boolean anonymous =
+                scanner.nextLine().equalsIgnoreCase("yes");
 
         List<RoundDetail> rounds = new ArrayList<>();
 
         System.out.print("How many interview rounds did you have? ");
+
         int numberOfRounds = scanner.nextInt();
         scanner.nextLine();
 
         if (numberOfRounds <= 0) {
-            System.out.println("You must enter at least one round.");
+
+            System.out.println(
+                    "You must enter at least one round."
+            );
+
             return;
         }
 
@@ -303,27 +431,34 @@ public class ArchiveMenu {
             System.out.println("5. APTITUDE");
 
             System.out.print("Enter choice: ");
+
             int roundChoice = scanner.nextInt();
             scanner.nextLine();
 
             RoundType roundType;
 
             switch (roundChoice) {
+
                 case 1:
                     roundType = RoundType.TECHNICAL;
                     break;
+
                 case 2:
                     roundType = RoundType.HR;
                     break;
+
                 case 3:
                     roundType = RoundType.CODING;
                     break;
+
                 case 4:
                     roundType = RoundType.GD;
                     break;
+
                 case 5:
                     roundType = RoundType.APTITUDE;
                     break;
+
                 default:
                     System.out.println("Invalid round type!");
                     return;
@@ -333,6 +468,7 @@ public class ArchiveMenu {
             String mode = scanner.nextLine();
 
             System.out.print("Enter duration in minutes: ");
+
             int duration = scanner.nextInt();
             scanner.nextLine();
 
@@ -345,21 +481,26 @@ public class ArchiveMenu {
             System.out.println("3. HARD");
 
             System.out.print("Enter choice: ");
+
             int roundDifficultyChoice = scanner.nextInt();
             scanner.nextLine();
 
             Difficulty roundDifficulty;
 
             switch (roundDifficultyChoice) {
+
                 case 1:
                     roundDifficulty = Difficulty.EASY;
                     break;
+
                 case 2:
                     roundDifficulty = Difficulty.MEDIUM;
                     break;
+
                 case 3:
                     roundDifficulty = Difficulty.HARD;
                     break;
+
                 default:
                     System.out.println("Invalid difficulty!");
                     return;
@@ -368,17 +509,29 @@ public class ArchiveMenu {
             List<TopicTag> topicTags = new ArrayList<>();
 
             System.out.print("How many topics were discussed? ");
+
             int numberOfTopics = scanner.nextInt();
             scanner.nextLine();
+
+            if (numberOfTopics < 0) {
+
+                System.out.println(
+                        "Number of topics cannot be negative."
+                );
+
+                return;
+            }
 
             for (int j = 1; j <= numberOfTopics; j++) {
 
                 System.out.print("Enter topic " + j + ": ");
+
                 String tagName = scanner.nextLine();
 
                 TopicTag tag = new TopicTag(
                         DataStore.nextTagId(),
-                        tagName);
+                        tagName
+                );
 
                 topicTags.add(tag);
                 DataStore.topicTags.add(tag);
@@ -391,23 +544,29 @@ public class ArchiveMenu {
                     duration,
                     questions,
                     roundDifficulty,
-                    topicTags);
+                    topicTags
+            );
 
             rounds.add(round);
         }
 
-        System.out.println("All interview rounds added successfully!");
+        System.out.println(
+                "All interview rounds added successfully!"
+        );
 
-        InterviewExperience experience = new InterviewExperience(
-                0,
-                difficulty,
-                tips,
-                anonymous,
-                java.time.LocalDate.now(),
-                rounds);
+        InterviewExperience experience =
+                new InterviewExperience(
+                        0,
+                        difficulty,
+                        tips,
+                        anonymous,
+                        java.time.LocalDate.now(),
+                        rounds
+                );
 
-        ExperienceService service = new ExperienceService();
-
-        service.logExperience(application, experience);
+        experienceService.logExperience(
+                application,
+                experience
+        );
     }
 }
